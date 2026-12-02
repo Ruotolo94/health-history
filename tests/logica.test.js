@@ -71,3 +71,13 @@ describe('agrupar', () => {
     expect(g[0].pontos.map(p => p.data)).toEqual(['2023-01-01', '2024-05-01']);
   });
 });
+
+import { formatarRef } from '../src/logica.js';
+describe('formatarRef', () => {
+  it('faixa usa as próprias casas, mesmo se o resultado não tem decimais', () => {
+    expect(formatarRef(0.7, 0)).toBe('0,7');
+    expect(formatarRef(1.3, 0)).toBe('1,3');
+  });
+  it('usa as casas do resultado quando são mais', () => expect(formatarRef(0.7, 2)).toBe('0,70'));
+  it('número inteiro continua inteiro', () => expect(formatarRef(99, 0)).toBe('99'));
+});

@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import { supabase } from '../supabase.js';
 import { carregarTudo, montarPainel } from '../dados.js';
 import { resumoPaciente } from '../paciente-regras.js';
-import { situacao, formatar, TEXTO_SITUACAO } from '../logica.js';
+import { situacao, formatar, formatarRef, TEXTO_SITUACAO } from '../logica.js';
 import { el, botao, dataBR } from '../ui.js';
 
 function tabela(cabecalho, linhas, classe = '') {
@@ -27,7 +27,7 @@ function secao(titulo, conteudo, vazio = 'Nenhum informado.') {
 }
 
 const faixa = (r, casas) => {
-  const f = (v) => formatar(Number(v), casas);
+  const f = (v) => formatarRef(v, casas);
   if (r.ref_min != null && r.ref_max != null) return t(`${f(r.ref_min)} a ${f(r.ref_max)}`);
   if (r.ref_max != null) return t(`até ${f(r.ref_max)}`);
   if (r.ref_min != null) return t(`a partir de ${f(r.ref_min)}`);

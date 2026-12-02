@@ -5,7 +5,7 @@ import { validarMedicao, sugestoes, casarLaudos, ultimaReferencia, nomesDeExames
 import { abrirLaudo } from '../dados.js';
 import { acharValores, linhasDoPdf } from '../ler-laudo.js';
 import { baixarTudo, textoFaltando } from '../backup.js';
-import { formatar } from '../logica.js';
+import { formatar, formatarRef } from '../logica.js';
 import { lerCsv, planoDeImportacao, aplicarImportacao, textoDoArquivo } from '../importar-csv.js';
 import { el, campo, seletor, botao, dataBR } from '../ui.js';
 
@@ -390,7 +390,7 @@ export async function telaCadastro(raiz) {
             ref_min: a.ref_min ?? (a.ref_max === null ? ref?.ref_min ?? null : null), ref_max: a.ref_max ?? (a.ref_min === null ? ref?.ref_max ?? null : null) };
           const lb = el('label', 'opcao');
           const marca = el('input'); marca.type = 'checkbox'; marca.checked = !!v.unidade; marca.disabled = !v.unidade;
-          const num = (x) => (x === null || x === undefined ? '' : formatar(x, v.casas));
+          const num = (x) => (x === null || x === undefined ? '' : formatarRef(x, v.casas));
           const faixa = v.ref_min !== null && v.ref_max !== null ? ` (ref. ${num(v.ref_min)} a ${num(v.ref_max)})`
             : v.ref_max !== null ? ` (ref. até ${num(v.ref_max)})` : v.ref_min !== null ? ` (ref. a partir de ${num(v.ref_min)})` : '';
           lb.append(marca, el('span', null, `${v.nome}: ${formatar(v.valor, v.casas)} ${v.unidade ?? '(sem unidade: digite abaixo)'}${faixa}`));

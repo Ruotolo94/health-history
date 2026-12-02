@@ -3,7 +3,7 @@ import { localeAtual } from '../i18n.js';
 import { supabase, lerConfig } from '../supabase.js';
 import { baixarTudo, precisaLembrete, textoFaltando } from '../backup.js';
 import { carregarTudo, montarPainel, abrirLaudo } from '../dados.js';
-import { situacao, variacao, escala, formatar, TEXTO_SITUACAO } from '../logica.js';
+import { situacao, variacao, escala, formatar, formatarRef, TEXTO_SITUACAO } from '../logica.js';
 import { el, botao, dataBR } from '../ui.js';
 import { combina } from '../busca.js';
 import { resumoPaciente, ordenarGrupos, ORDENS, idade, iniciais } from '../paciente-regras.js';
@@ -56,8 +56,8 @@ function estado(itens) {
 function faixaTexto(g, p) {
   return p.refs.map((r, i) => {
     const s = g.series[i] ? g.series[i] + ': ' : '';
-    const a = r.ref_min !== null && r.ref_min !== undefined ? formatar(Number(r.ref_min), g.casas) : null;
-    const b = r.ref_max !== null && r.ref_max !== undefined ? formatar(Number(r.ref_max), g.casas) : null;
+    const a = r.ref_min !== null && r.ref_min !== undefined ? formatarRef(r.ref_min, g.casas) : null;
+    const b = r.ref_max !== null && r.ref_max !== undefined ? formatarRef(r.ref_max, g.casas) : null;
     return s + t(a && b ? `${a} a ${b}` : b ? `até ${b}` : a ? `a partir de ${a}` : 'sem faixa');
   }).join('; ');
 }

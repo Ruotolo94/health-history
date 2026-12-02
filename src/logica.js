@@ -20,6 +20,14 @@ export function situacao(itens) {
 export const formatar = (v, casas = 0) =>
   v.toLocaleString(localeAtual(), { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
+// Limite da faixa de referência: usa as casas do resultado ou as do próprio limite, o que for maior
+// (resultado 100 com faixa 0,7 a 1,3 mostra "0,7 a 1,3", e não "1 a 1").
+export function formatarRef(v, casas = 0) {
+  const n = Number(v);
+  const proprias = Math.min((String(n).split('.')[1] ?? '').length, 4);
+  return formatar(n, Math.max(casas, proprias));
+}
+
 export function variacao(atual, anterior, casas = 0) {
   if (!anterior) return 'primeira medição';
   return atual
