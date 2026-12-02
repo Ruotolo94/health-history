@@ -1,4 +1,5 @@
-import { supabase } from '../supabase.js';
+import { supabase, lerConfig } from '../supabase.js';
+import { baixarTudo, precisaLembrete } from '../backup.js';
 import { carregarTudo, montarPainel, abrirLaudo } from '../dados.js';
 import { situacao, variacao, escala, formatar, TEXTO_SITUACAO } from '../logica.js';
 import { el, botao, dataBR } from '../ui.js';
@@ -87,6 +88,22 @@ export async function telaPainel(raiz, sessao = {}) {
     }
     raiz.append(c);
     return;
+  }
+
+  // Lembrete de cópia de segurança (os dados só existem neste aparelho).
+  const ultimo = await lerConfig('ultimo_backup');
+  if (precisaLembrete(ultimo)) {
+    const aviso = el('div', 'aviso lembrete-backup');
+    const dias = ultimo ? Math.floor((Date.now() - new Date(ultimo)) / 86_400_000) : null;
+    const msg = el('span', 'sub');
+    aviso.append(el('p', null, (dias === null ? 'Você ainda não fez uma cópia de segurança.' : `Sua última cópia de segurança foi há ${dias} dias.`)
+      + ' Seus dados existem só neste aparelho: baixe uma cópia e guarde fora dele.'),
+    botao('Baixar cópia agora', 'btn', async (ev) => {
+      ev.target.disabled = true;
+      try { await baixarTudo(supabase); aviso.replaceChildren(el('p', 'ok', 'Cópia baixada. Guarde o arquivo em lugar seguro: ele não tem senha.')); }
+      catch (e) { msg.textContent = e.message; ev.target.disabled = false; }
+    }), msg);
+    raiz.append(aviso);
   }
 
   // Barra de ações do resumo

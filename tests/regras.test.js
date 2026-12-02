@@ -81,7 +81,7 @@ describe('backup', () => {
     expect(listaDoBackup(base())).toEqual(['dados.json', 'laudos/e1/a.pdf']);
   });
   it('nome do arquivo com a data', () => {
-    expect(nomeDoBackup(new Date(2026, 11, 1))).toBe('prontuario-backup-2026-12-01.zip');
+    expect(nomeDoBackup(new Date(2026, 11, 1))).toBe('health-history-backup-2026-12-01.zip');
   });
 });
 

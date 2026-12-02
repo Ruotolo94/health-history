@@ -1,5 +1,6 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { carregarTudo } from './dados.js';
+import { gravarConfig } from './supabase.js';
 
 export function listaDoBackup(dados) {
   const foto = dados.paciente?.[0]?.foto_path;
@@ -8,11 +9,31 @@ export function listaDoBackup(dados) {
 
 export function nomeDoBackup(data = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
-  return `prontuario-backup-${data.getFullYear()}-${p(data.getMonth() + 1)}-${p(data.getDate())}.zip`;
+  return `health-history-backup-${data.getFullYear()}-${p(data.getMonth() + 1)}-${p(data.getDate())}.zip`;
 }
 
-// Baixa tudo (dados e laudos) e entrega um .zip. Só o dono consegue os laudos.
+export const DIAS_LEMBRETE = 30;
+
+// Lembra de fazer cópia quando nunca houve uma ou a última passou do prazo.
+export function precisaLembrete(ultimoBackupIso, agora = new Date(), dias = DIAS_LEMBRETE) {
+  if (!ultimoBackupIso) return true;
+  return agora - new Date(ultimoBackupIso) > dias * 86_400_000;
+}
+
+// Baixa tudo (dados e laudos) num .zip SEM senha: assim a cópia serve mesmo se a senha for esquecida.
+// Por isso a tela pede para guardar o arquivo em lugar seguro.
 export async function baixarTudo(cliente) {
+  const zip = await montarZip(cliente);
+  const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nomeDoBackup();
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  await gravarConfig('ultimo_backup', new Date().toISOString());
+}
+
+export async function montarZip(cliente) {
   const dados = await carregarTudo(cliente);
   const arquivos = { 'dados.json': strToU8(JSON.stringify(dados, null, 2)) };
   for (const e of dados.exames.filter((x) => x.arquivo_path)) {
@@ -25,13 +46,7 @@ export async function baixarTudo(cliente) {
     const { data, error } = await cliente.storage.from('laudos').download(foto);
     if (!error) arquivos[`laudos/${foto}`] = new Uint8Array(await data.arrayBuffer());
   }
-  const zip = zipSync(arquivos, { level: 6 });
-  const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nomeDoBackup();
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return zipSync(arquivos, { level: 6 });
 }
 
 // ===== Restaurar uma cópia (.zip baixado por "Baixar cópia de tudo") =====

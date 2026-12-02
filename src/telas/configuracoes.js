@@ -164,7 +164,7 @@ function formPaciente(p) {
 }
 
 function blocoBackup() {
-  const fs = bloco('Cópia de segurança', 'Baixe um arquivo .zip com todos os dados e laudos e guarde em lugar seguro. Para trazer tudo de volta, use "Restaurar de uma cópia".');
+  const fs = bloco('Cópia de segurança', 'Baixe um arquivo .zip com todos os dados e laudos e guarde fora deste aparelho, em lugar seguro: o arquivo não tem senha, para servir mesmo se a senha for esquecida. Para trazer tudo de volta (ou passar para outro aparelho), use "Restaurar de uma cópia".');
   const msg = el('p', 'erro');
   fs.append(botao('Baixar cópia de tudo', 'btn leve', async (ev) => {
     ev.target.disabled = true; msg.textContent = '';

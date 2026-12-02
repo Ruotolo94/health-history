@@ -22,7 +22,8 @@ const DADOS = {
   historico: [],
 };
 
-vi.mock('../src/supabase.js', () => ({ supabase: {} }));
+let ULTIMO_BACKUP = null;
+vi.mock('../src/supabase.js', () => ({ supabase: {}, lerConfig: async () => ULTIMO_BACKUP }));
 vi.mock('../src/dados.js', async (orig) => ({ ...(await orig()), carregarTudo: async () => DADOS }));
 
 const { telaPainel } = await import('../src/telas/painel.js');
@@ -204,5 +205,26 @@ describe('novidades do resumo', () => {
     expect(ver.textContent).toBe('Mostrar 1 quadro escondido');
     ver.click();
     expect(nomesCartoes(r)).toEqual(['Ácido úrico', 'Creatinina']);
+  });
+});
+
+describe('lembrete de cópia de segurança', () => {
+  it('sem cópia: aparece o aviso com botão', async () => {
+    ULTIMO_BACKUP = null;
+    const r = await montar('dono');
+    expect(r.querySelector('.lembrete-backup').textContent).toMatch(/Você ainda não fez uma cópia de segurança/);
+    expect(r.querySelector('.lembrete-backup button')).not.toBeNull();
+  });
+  it('cópia recente: sem aviso', async () => {
+    ULTIMO_BACKUP = new Date().toISOString();
+    const r = await montar('dono');
+    expect(r.querySelector('.lembrete-backup')).toBeNull();
+    ULTIMO_BACKUP = null;
+  });
+  it('cópia antiga: diz há quantos dias', async () => {
+    ULTIMO_BACKUP = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    const r = await montar('dono');
+    expect(r.querySelector('.lembrete-backup').textContent).toMatch(/há 40 dias/);
+    ULTIMO_BACKUP = null;
   });
 });
