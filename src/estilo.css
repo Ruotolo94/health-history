@@ -374,3 +374,16 @@ section > h2{margin-top:28px}
 [hidden] { display: none !important; }
 .opcao input[type="checkbox"] { width: 1.1rem; height: 1.1rem; flex: none; }
 .campos > .opcao { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
+
+/* Resumo para o médico (#/imprimir) */
+main.impressao { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+.imp-topo h1 { font-size: 1.6rem; margin: 16px 0 4px; }
+.imp-secao { margin-top: 18px; }
+.imp-secao h2 { font-size: 1.1rem; border-bottom: 1px solid var(--grid); padding-bottom: 4px; }
+.imp-secao table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.imp-secao th, .imp-secao td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+@media print {
+  .nao-imprimir { display: none !important; }
+  main.impressao { padding: 0; }
+  .imp-secao { break-inside: avoid; }
+}

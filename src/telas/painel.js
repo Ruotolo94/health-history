@@ -91,9 +91,9 @@ export async function telaPainel(raiz, sessao = {}) {
 
   // Barra de ações do resumo
   const acoesTopo = el('div', 'acoes-resumo');
-  const pdf = botao('', 'btn leve', () => window.print());
-  pdf.append(icone('baixar'), el('span', null, 'Baixar resumo em PDF'));
-  pdf.title = 'Abre a janela de impressão: escolha "Salvar como PDF"';
+  const pdf = botao('', 'btn leve', () => { sessionStorage.setItem('imprimirAgora', '1'); location.hash = '#/imprimir'; });
+  pdf.append(icone('baixar'), el('span', null, 'Gerar PDF para o médico'));
+  pdf.title = 'Abre um resumo limpo e a janela de impressão: escolha "Salvar como PDF"';
   acoesTopo.append(pdf);
   raiz.append(acoesTopo);
 
