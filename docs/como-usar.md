@@ -6,6 +6,10 @@
 - **Editar prontuário:** onde você cadastra e corrige tudo.
 - **Configurações:** seus dados (nome, foto, tipo sanguíneo, contato de emergência), cópia de segurança, senha e aparência.
 
+## Primeira abertura
+
+A tela de boas-vindas pede seu nome e os dados básicos (nascimento, sexo, altura, peso, tipo sanguíneo) e pergunta se você quer senha. Só o nome é obrigatório; o resto dá para completar depois em **Configurações**. No alto dessa tela dá para escolher o idioma (português ou inglês). Depois, o **Resumo** mostra um passo a passo até o prontuário ter dados.
+
 ## Ordem sugerida para começar
 
 1. **Médicos:** cada especialidade que você consulta e o nome do médico.
@@ -22,6 +26,20 @@ Copie do laudo cada valor que quer acompanhar: o nome (ex.: Creatinina), o resul
 Quando a medida tem duas partes, como a pressão, cadastre as duas com o mesmo nome e preencha **Parte** (`Sistólica` e `Diastólica`).
 
 O app compara o número com a faixa que você digitou e mostra "acima", "abaixo" ou "dentro da referência". Ele **não interpreta** o resultado; quem interpreta é o médico.
+
+- **Faixa lembrada:** quando você digita uma medição que já apareceu antes (ex.: Creatinina), a unidade e a faixa de referência do último exame vêm preenchidas. Só mude se o laudo novo trouxer outra faixa.
+- **Nome do exame sugerido:** ao cadastrar um exame, os nomes que você já usou aparecem como sugestão.
+- **Corrigir um valor:** em cada valor há **Editar** e **Apagar**.
+
+## Ler os valores do laudo em PDF
+
+Se o exame tem um laudo em PDF gerado pelo laboratório, o app lê o texto do PDF **no próprio aparelho** e sugere os valores (nome, resultado, unidade e faixa). Isso acontece sozinho logo depois de salvar um exame com PDF novo, e também pelo botão **Ler valores do PDF do laudo**.
+
+Confira cada sugestão com o laudo, desmarque o que não quiser e clique em **Incluir marcados**. Foto ou PDF escaneado não têm texto: nesses casos, digite os valores.
+
+## O laudo de cada exame
+
+No formulário do exame aparece **Laudo anexado: nome-do-arquivo**, com **Abrir**, **Baixar** e **Remover laudo**. No Resumo, cada exame mostra **Abrir laudo** e **Baixar laudo**, ou avisa **Sem laudo anexado**. No celular, se o laudo não abrir, use **Baixar**.
 
 ## Importar de uma planilha
 
@@ -51,7 +69,7 @@ Se houver erro, o app diz a **linha da planilha** e o motivo, e não grava nada.
 ## Laudos (PDF ou foto)
 
 - **Um por vez:** ao cadastrar ou editar o exame, escolha o arquivo.
-- **Vários de uma vez:** **Anexar vários laudos de uma vez**. Escolha os arquivos; o app sugere o exame de cada um pela data no começo do nome do arquivo (`2024-03-05-hemograma.pdf` ou `2024-03-05 - Hemograma.pdf`). Confira as sugestões e clique em **Anexar laudos**.
+- **Vários de uma vez:** **Anexar laudos (PDF ou foto) a exames já cadastrados**. Escolha os arquivos; o app sugere o exame de cada um pela data no começo do nome do arquivo (`2024-03-05-hemograma.pdf` ou `2024-03-05 - Hemograma.pdf`). Confira as sugestões e clique em **Anexar laudos**.
 
 Formatos: PDF, JPG ou PNG, até **10 MB** cada. Se o aparelho ficar sem espaço, o app avisa e nada do que já estava salvo é perdido.
 
