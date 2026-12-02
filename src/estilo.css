@@ -391,3 +391,6 @@ main.impressao { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
 .laudo-atual { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 12px; }
 .passos { margin: 12px 0 4px; padding-left: 1.4rem; line-height: 2; }
 .passos a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.leitura-laudo { margin: 16px 0; padding: 14px 16px; border: 1px dashed var(--grid); border-radius: 12px; }
+.leitura-laudo .opcao { display: flex; gap: .6rem; align-items: center; margin: 6px 0; }
+.leitura-laudo .btn { margin-top: 8px; }

@@ -2,6 +2,7 @@ import { supabase } from '../supabase.js';
 import { carregarTudo } from '../dados.js';
 import { validarMedicao, sugestoes, casarLaudos, ultimaReferencia, nomesDeExames } from '../cadastro-regras.js';
 import { abrirLaudo } from '../dados.js';
+import { acharValores, linhasDoPdf } from '../ler-laudo.js';
 import { baixarTudo, textoFaltando } from '../backup.js';
 import { formatar } from '../logica.js';
 import { lerCsv, planoDeImportacao, aplicarImportacao, textoDoArquivo } from '../importar-csv.js';
@@ -118,7 +119,7 @@ export async function telaCadastro(raiz) {
     area.append(secao(SECOES.find((s) => s.id === aba)));
   }
 
-  function secao(s, editando = null, aviso = null) {
+  function secao(s, editando = null, aviso = null, lerAgora = false) {
     const sec = el('section');
     const card = el('div', 'card');
     sec.append(el('h2', null, s.titulo), el('p', 'sub', s.explica), card);
@@ -179,14 +180,15 @@ export async function telaCadastro(raiz) {
       ev.preventDefault();
       salvar.disabled = true; erro.textContent = '';
       try {
+        const pdfNovo = /\.pdf$/i.test(f.elements.arquivo?.files?.[0]?.name ?? '');
         const id = await gravar(s, f, editando, multis);
         await recarregar();
-        const novo = secao(s, s.extra ? d[s.tabela].find((x) => x.id === id) : null, editando ? 'Exame atualizado.' : 'Exame salvo. Agora inclua abaixo os valores do laudo.');
+        const novo = secao(s, s.extra ? d[s.tabela].find((x) => x.id === id) : null, editando ? 'Exame atualizado.' : 'Exame salvo. Agora inclua abaixo os valores do laudo.', pdfNovo);
         sec.replaceWith(novo);
       } catch (e) { erro.textContent = e.message; salvar.disabled = false; }
     });
     card.append(f);
-    if (editando && s.extra) card.append(s.extra(editando, aviso));
+    if (editando && s.extra) card.append(s.extra(editando, aviso, lerAgora));
     return sec;
   }
 
@@ -357,8 +359,64 @@ export async function telaCadastro(raiz) {
     return caixa;
   }
 
+  // Lê os valores do PDF do laudo e mostra para a pessoa conferir e marcar antes de gravar.
+  function leituraDoLaudo(exame, box, automatico) {
+    const caixa = el('div', 'leitura-laudo');
+    const msg = el('p', 'sub');
+    const lista = el('div');
+    const ler = botao('Ler valores do PDF do laudo', 'btn leve', () => executar());
+    caixa.append(el('h3', null, 'Preencher pelo laudo'),
+      el('p', 'sub', 'O app lê o texto do PDF neste aparelho e sugere os valores. Confira cada um com o laudo antes de incluir. Não funciona com foto ou PDF escaneado.'),
+      ler, msg, lista);
+    async function executar() {
+      ler.disabled = true; lista.textContent = ''; msg.className = 'sub'; msg.textContent = 'Lendo o laudo…';
+      try {
+        const { data, error } = await supabase.storage.from('laudos').download(exame.arquivo_path);
+        if (error) throw new Error(error.message);
+        const achados = acharValores(await linhasDoPdf(new Uint8Array(await data.arrayBuffer())));
+        const jaTem = new Set(d.medicoes.filter((m) => m.exame_id === exame.id).map((m) => `${m.nome}|${m.serie ?? ''}`.toLowerCase()));
+        const novos = achados.filter((a) => !jaTem.has(`${a.nome}|`.toLowerCase()));
+        ler.disabled = false;
+        if (!novos.length) {
+          msg.textContent = achados.length ? 'Os valores que achei já estão incluídos.' : 'Não achei valores neste PDF. Se for foto ou escaneado, digite os valores abaixo.';
+          return;
+        }
+        msg.textContent = `Achei ${novos.length} valores. Desmarque o que não quiser e confira os números com o laudo.`;
+        const itens = novos.map((a) => {
+          const ref = ultimaReferencia(d.medicoes, d.exames, a.nome);
+          const v = { ...a, serie: null, unidade: a.unidade ?? ref?.unidade ?? null,
+            ref_min: a.ref_min ?? (a.ref_max === null ? ref?.ref_min ?? null : null), ref_max: a.ref_max ?? (a.ref_min === null ? ref?.ref_max ?? null : null) };
+          const lb = el('label', 'opcao');
+          const marca = el('input'); marca.type = 'checkbox'; marca.checked = !!v.unidade; marca.disabled = !v.unidade;
+          const num = (x) => (x === null || x === undefined ? '' : formatar(x, v.casas));
+          const faixa = v.ref_min !== null && v.ref_max !== null ? ` (ref. ${num(v.ref_min)} a ${num(v.ref_max)})`
+            : v.ref_max !== null ? ` (ref. até ${num(v.ref_max)})` : v.ref_min !== null ? ` (ref. a partir de ${num(v.ref_min)})` : '';
+          lb.append(marca, el('span', null, `${v.nome}: ${formatar(v.valor, v.casas)} ${v.unidade ?? '(sem unidade: digite abaixo)'}${faixa}`));
+          lista.append(lb);
+          return { v, marca };
+        });
+        const incluir = botao('Incluir marcados', 'btn', async () => {
+          const escolhidos = itens.filter((x) => x.marca.checked).map(({ v }) => ({
+            exame_id: exame.id, nome: v.nome, serie: null, valor: v.valor, unidade: v.unidade, ref_min: v.ref_min, ref_max: v.ref_max, casas: v.casas }));
+          if (!escolhidos.length) return;
+          incluir.disabled = true;
+          const { error: e } = await supabase.from('medicoes').insert(escolhidos);
+          if (e) { msg.className = 'erro'; msg.textContent = `Não foi possível incluir: ${e.message}`; incluir.disabled = false; return; }
+          await recarregar();
+          box.replaceWith(editorMedicoes(exame, `${escolhidos.length} valores incluídos a partir do laudo. Eles já aparecem no gráfico do Resumo.`));
+        });
+        lista.append(incluir);
+      } catch {
+        ler.disabled = false; msg.className = 'erro';
+        msg.textContent = 'Não consegui ler este PDF. Se for foto ou escaneado, digite os valores abaixo.';
+      }
+    }
+    if (automatico) executar();
+    return caixa;
+  }
+
   // Valores do exame: incluir, editar e apagar. Unidade e faixa vêm sozinhas quando a medição já foi usada antes.
-  function editorMedicoes(exame, aviso = null) {
+  function editorMedicoes(exame, aviso = null, lerAgora = false) {
     const box = el('div', 'editor-valores');
     box.append(el('h3', null, `Valores do exame de ${dataBR(exame.data)}`));
     if (aviso) box.append(el('p', 'ok', aviso));
@@ -394,6 +452,7 @@ export async function telaCadastro(raiz) {
       ul.append(li);
     }
     box.append(ul);
+    if (/\.pdf$/i.test(exame.arquivo_path ?? '')) box.append(leituraDoLaudo(exame, box, lerAgora));
     const lista = document.createElement('datalist'); lista.id = 'nomes-medicao';
     const nomeCampo = campo('O que foi medido', { name: 'nome', list: 'nomes-medicao', required: '', autocomplete: 'off', placeholder: 'Ex.: Creatinina' });
     const serieCampo = campo('Parte (só se tiver duas, como na pressão)', { name: 'serie', placeholder: 'Ex.: Sistólica' });

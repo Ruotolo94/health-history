@@ -16,7 +16,8 @@
     "icones": "node scripts/gerar-icones.mjs"
   },
   "dependencies": {
-    "fflate": "^0.8.3"
+    "fflate": "^0.8.3",
+    "pdfjs-dist": "^5.7.284"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8",
