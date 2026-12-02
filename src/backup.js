@@ -23,7 +23,7 @@ export function precisaLembrete(ultimoBackupIso, agora = new Date(), dias = DIAS
 // Baixa tudo (dados e laudos) num .zip SEM senha: assim a cópia serve mesmo se a senha for esquecida.
 // Por isso a tela pede para guardar o arquivo em lugar seguro.
 export async function baixarTudo(cliente) {
-  const zip = await montarZip(cliente);
+  const { zip, faltando } = await montarZip(cliente);
   const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
   const a = document.createElement('a');
   a.href = url;
@@ -31,14 +31,20 @@ export async function baixarTudo(cliente) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   await gravarConfig('ultimo_backup', new Date().toISOString());
+  return faltando;
 }
+
+// Texto para avisar, depois da cópia, o que não entrou nela.
+export const textoFaltando = (faltando) => (faltando.length ? ` Atenção: não entrou na cópia (arquivo não encontrado neste aparelho): ${faltando.join('; ')}.` : '');
 
 export async function montarZip(cliente) {
   const dados = await carregarTudo(cliente);
   const arquivos = { 'dados.json': strToU8(JSON.stringify(dados, null, 2)) };
+  const faltando = [];
   for (const e of dados.exames.filter((x) => x.arquivo_path)) {
     const { data, error } = await cliente.storage.from('laudos').download(e.arquivo_path);
-    if (error) throw new Error(`Não foi possível baixar o laudo de ${e.data}`);
+    // Um laudo sumido não pode travar a cópia inteira: copia o resto e avisa.
+    if (error) { faltando.push(`Laudo do exame ${e.nome} de ${e.data.split('-').reverse().join('/')}`); continue; }
     arquivos[`laudos/${e.arquivo_path}`] = new Uint8Array(await data.arrayBuffer());
   }
   const foto = dados.paciente?.[0]?.foto_path;
@@ -46,7 +52,7 @@ export async function montarZip(cliente) {
     const { data, error } = await cliente.storage.from('laudos').download(foto);
     if (!error) arquivos[`laudos/${foto}`] = new Uint8Array(await data.arrayBuffer());
   }
-  return zipSync(arquivos, { level: 6 });
+  return { zip: zipSync(arquivos, { level: 6 }), faltando };
 }
 
 // ===== Restaurar uma cópia (.zip baixado por "Baixar cópia de tudo") =====
@@ -79,12 +85,12 @@ export async function restaurar(cliente, arquivoZip, aoAvancar = () => {}) {
   for (const t of plano.tabelas) {
     aoAvancar(`Gravando ${t.tabela}…`);
     const { error } = await cliente.from(t.tabela).upsert(t.linhas, { onConflict: t.chave });
-    if (error) throw new Error(`Não foi possível gravar ${t.tabela}. Nada além do que já foi gravado mudou.`);
+    if (error) throw new Error(`Não foi possível gravar ${t.tabela}: ${error.message}`);
   }
   for (const [i, l] of plano.laudos.entries()) {
     aoAvancar(`Enviando laudos (${i + 1} de ${plano.laudos.length})…`);
     const { error } = await cliente.storage.from('laudos').upload(l.caminho, arquivos['laudos/' + l.caminho], { contentType: l.tipo, upsert: true });
-    if (error) throw new Error(`Não foi possível enviar o arquivo ${l.caminho}.`);
+    if (error) throw new Error(`Não foi possível gravar o arquivo ${l.caminho}: ${error.message}`);
   }
   return plano;
 }

@@ -91,3 +91,36 @@ describe('cofre', () => {
     await expect(ligarSenha(db, '')).rejects.toThrow(/senha/i);
   });
 });
+
+describe('revisão: chaves e janelas', () => {
+  const chavesArquivos = () => new Promise((ok) => { const r = db.transaction(['arquivos']).objectStore('arquivos').getAllKeys(); r.onsuccess = () => ok(r.result.join('|')); });
+
+  it('com senha, o nome do laudo não fica legível nas chaves', async () => {
+    const cofre = await ligarSenha(db, 'certa');
+    const c = criarCliente(db, cofre);
+    await c.storage.from('laudos').upload('e/hiv-resultado.pdf', pdf());
+    expect(await chavesArquivos()).not.toContain('resultado');
+    expect(await (await c.storage.from('laudos').download('e/hiv-resultado.pdf')).data.text()).toBe('%PDF laudo legivel');
+    await c.storage.from('laudos').remove(['e/hiv-resultado.pdf']);
+    expect(await chavesArquivos()).toBe('');
+  });
+
+  it('ligar e tirar a senha troca também as chaves dos laudos', async () => {
+    await criarCliente(db).storage.from('laudos').upload('e/hiv-resultado.pdf', pdf());
+    const cofre = await ligarSenha(db, 'certa');
+    expect(await chavesArquivos()).not.toContain('resultado');
+    expect((await criarCliente(db, cofre).storage.from('laudos').download('e/hiv-resultado.pdf')).error).toBeNull();
+    await tirarSenha(db, cofre);
+    expect(await chavesArquivos()).toBe('e/hiv-resultado.pdf');
+    expect((await criarCliente(db).storage.from('laudos').download('e/hiv-resultado.pdf')).error).toBeNull();
+  });
+
+  it('cliente de outra janela, com a tranca antiga, não consegue gravar', async () => {
+    const antigo = criarCliente(db);
+    await ligarSenha(db, 'certa');
+    const { error } = await antigo.from('alergias').insert({ nome: 'Creatinina' });
+    expect(error.message).toMatch(/outra janela/);
+    expect((await antigo.storage.from('laudos').upload('e/x.pdf', pdf())).error.message).toMatch(/outra janela/);
+    expect(await bruto()).not.toContain('Creatinina');
+  });
+});

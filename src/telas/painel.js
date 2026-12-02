@@ -1,5 +1,5 @@
 import { supabase, lerConfig } from '../supabase.js';
-import { baixarTudo, precisaLembrete } from '../backup.js';
+import { baixarTudo, precisaLembrete, textoFaltando } from '../backup.js';
 import { carregarTudo, montarPainel, abrirLaudo } from '../dados.js';
 import { situacao, variacao, escala, formatar, TEXTO_SITUACAO } from '../logica.js';
 import { el, botao, dataBR } from '../ui.js';
@@ -100,7 +100,7 @@ export async function telaPainel(raiz, sessao = {}) {
       + ' Seus dados existem só neste aparelho: baixe uma cópia e guarde fora dele.'),
     botao('Baixar cópia agora', 'btn', async (ev) => {
       ev.target.disabled = true;
-      try { await baixarTudo(supabase); aviso.replaceChildren(el('p', 'ok', 'Cópia baixada. Guarde o arquivo em lugar seguro: ele não tem senha.')); }
+      try { const f = await baixarTudo(supabase); aviso.replaceChildren(el('p', 'ok', 'Cópia baixada. Guarde o arquivo em lugar seguro: ele não tem senha.' + textoFaltando(f))); }
       catch (e) { msg.textContent = e.message; ev.target.disabled = false; }
     }), msg);
     raiz.append(aviso);

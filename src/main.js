@@ -1,5 +1,5 @@
 import './estilo.css';
-import { supabase, sessaoAtual, temSenha, trancar } from './supabase.js';
+import { supabase, sessaoAtual, temSenha, trancar, aoMudarTrancaEmOutraJanela } from './supabase.js';
 import { destino } from './rota.js';
 import { el, botao } from './ui.js';
 import { telaComecar, telaDesbloqueio } from './telas/desbloqueio.js';
@@ -101,6 +101,8 @@ function telaDeFora(tela) {
 }
 
 addEventListener('hashchange', render);
+// Senha ligada, trocada ou tirada em outra janela: recarrega para usar a tranca nova.
+aoMudarTrancaEmOutraJanela(() => location.reload());
 document.addEventListener('paciente-mudou', async () => {
   const n = await nomeDoPaciente(); const h = document.querySelector('header h1');
   if (h) h.textContent = n ?? 'Paciente';

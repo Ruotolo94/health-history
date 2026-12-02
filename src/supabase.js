@@ -72,23 +72,36 @@ export function trancar() {
   cofreAtual = null;
 }
 
+// Avisa as outras janelas do app quando a tranca muda, para elas recarregarem.
+const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('health-history');
+canal?.unref?.();
+export function aoMudarTrancaEmOutraJanela(fazer) {
+  if (canal) canal.onmessage = (ev) => { if (ev.data === 'tranca-mudou') fazer(); };
+}
+const avisarOutrasJanelas = () => canal?.postMessage('tranca-mudou');
+
 export async function ativarSenha(senha) {
   cofreAtual = await ligarSenha(db, senha);
   cliente = criarCliente(db, cofreAtual);
+  avisarOutrasJanelas();
 }
 
-export async function mudarSenha(nova) {
-  cofreAtual = await trocarSenha(db, await cofreAberto(), nova);
+// Trocar ou tirar a senha pede a senha atual: quem pegar o aparelho aberto não consegue tirar a proteção.
+export async function mudarSenha(atual, nova) {
+  cofreAtual = await trocarSenha(db, await conferirAtual(atual), nova);
   cliente = criarCliente(db, cofreAtual);
+  avisarOutrasJanelas();
 }
 
-export async function removerSenha() {
-  await tirarSenha(db, await cofreAberto());
+export async function removerSenha(atual) {
+  await tirarSenha(db, await conferirAtual(atual));
   cofreAtual = null;
   cliente = criarCliente(db);
+  avisarOutrasJanelas();
 }
 
-async function cofreAberto() {
-  if (!cofreAtual) throw new Error('Digite a senha atual de novo para continuar.');
-  return cofreAtual;
+async function conferirAtual(senha) {
+  const cofre = await conferirSenha(senha, await lerConfigCofre(db));
+  if (!cofre) throw new Error('A senha atual está errada.');
+  return cofre;
 }

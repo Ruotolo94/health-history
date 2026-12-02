@@ -1,7 +1,7 @@
 import { supabase } from '../supabase.js';
 import { carregarTudo } from '../dados.js';
 import { validarMedicao, sugestoes, casarLaudos } from '../cadastro-regras.js';
-import { baixarTudo } from '../backup.js';
+import { baixarTudo, textoFaltando } from '../backup.js';
 import { formatar } from '../logica.js';
 import { lerCsv, planoDeImportacao, aplicarImportacao } from '../importar-csv.js';
 import { el, campo, seletor, botao, dataBR } from '../ui.js';
@@ -28,7 +28,7 @@ export async function telaCadastro(raiz) {
     el('div', 'linha'));
   rodape.lastChild.append(botao('Baixar cópia de tudo', 'btn leve', async (ev) => {
     ev.target.disabled = true; msgB.textContent = '';
-    try { await baixarTudo(supabase); msgB.className = 'ok'; msgB.textContent = 'Cópia baixada. Guarde o arquivo fora do aparelho.'; }
+    try { const f = await baixarTudo(supabase); msgB.className = 'ok'; msgB.textContent = 'Cópia baixada. Guarde o arquivo fora do aparelho.' + textoFaltando(f); }
     catch (e) { msgB.className = 'erro'; msgB.textContent = e.message; }
     ev.target.disabled = false;
   }), msgB);
@@ -130,7 +130,6 @@ export async function telaCadastro(raiz) {
         botao('Editar', 'btn leve', () => sec.replaceWith(secao(s, x))),
         botao('Apagar', 'btn perigo', async () => {
           if (!confirm(`Apagar "${s.resumo(x)}"? Não dá para desfazer.`)) return;
-          if (x.arquivo_path) await supabase.storage.from('laudos').remove([x.arquivo_path]);
           const { error } = await supabase.from(s.tabela).delete().eq('id', x.id);
           if (error) return alert('Não foi possível apagar.');
           await recarregar(); desenhar();
@@ -206,9 +205,11 @@ export async function telaCadastro(raiz) {
       const nomeArq = arquivo.name.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-80);
       const caminho = `${id}/${nomeArq}`;
       const up = await supabase.storage.from('laudos').upload(caminho, arquivo, { upsert: true, contentType: arquivo.type });
-      if (up.error) throw new Error('Exame salvo, mas o laudo não subiu. Tente de novo pelo Editar.');
+      if (up.error) throw new Error(`Exame salvo, mas o laudo não subiu: ${up.error.message}`);
+      // Só apaga o laudo antigo depois de o exame apontar para o novo.
+      const { error: e2 } = await supabase.from('exames').update({ arquivo_path: caminho }).eq('id', id);
+      if (e2) throw new Error(`O laudo subiu, mas não foi ligado ao exame: ${e2.message}`);
       if (editando?.arquivo_path && editando.arquivo_path !== caminho) await supabase.storage.from('laudos').remove([editando.arquivo_path]);
-      await supabase.from('exames').update({ arquivo_path: caminho }).eq('id', id);
     }
     return id;
   }

@@ -6,7 +6,7 @@ import { el, campo, seletor, botao, dataBR } from '../ui.js';
 import { escolha, salvarEscolha } from '../tema.js';
 import { validarPaciente, TIPOS_SANGUE, ORDENS } from '../paciente-regras.js';
 import { validarNovaSenha, MINUTOS_SEM_USO } from '../conta-regras.js';
-import { baixarTudo, restaurar } from '../backup.js';
+import { baixarTudo, restaurar, textoFaltando } from '../backup.js';
 import { enviarFoto, removerFoto, urlDaFoto, TIPOS_FOTO } from '../foto.js';
 import { iniciais } from '../paciente-regras.js';
 
@@ -96,6 +96,7 @@ async function blocoSenha() {
   const tem = await temSenha();
   const f = el('form', 'campos'), msg = el('p', 'erro');
   const g = el('div', 'grade-form');
+  if (tem) g.append(campo('Senha atual', { name: 'atual', type: 'password', autocomplete: 'current-password', required: '' }));
   g.append(campo(tem ? 'Nova senha (mínimo 12 caracteres)' : 'Senha (mínimo 12 caracteres; pode ser uma frase)', { name: 'nova', type: 'password', autocomplete: 'new-password', required: '' }),
     campo('Repita a senha', { name: 'repetida', type: 'password', autocomplete: 'new-password', required: '' }));
   const ok = el('button', 'btn', tem ? 'Trocar senha' : 'Proteger com senha'); ok.type = 'submit';
@@ -107,16 +108,18 @@ async function blocoSenha() {
     if (erro) return;
     ok.disabled = true; msg.className = 'sub'; msg.textContent = 'Trancando os dados… não feche o app.';
     try {
-      if (tem) await mudarSenha(f.nova.value); else await ativarSenha(f.nova.value);
+      if (tem) await mudarSenha(f.atual.value, f.nova.value); else await ativarSenha(f.nova.value);
       fs.replaceWith(await blocoSenha());
     } catch (e) { ok.disabled = false; msg.className = 'erro'; msg.textContent = e.message; }
   });
   fs.append(f);
   if (tem) {
     const tirar = botao('Tirar a senha', 'btn leve perigo', async () => {
+      msg.className = 'erro';
+      if (!f.atual.value) { msg.textContent = 'Para tirar a senha, digite a senha atual no primeiro campo.'; f.atual.focus(); return; }
       if (!confirm('Tirar a senha? Os dados deste aparelho ficam abertos para quem usar o app.')) return;
-      tirar.disabled = true;
-      try { await removerSenha(); fs.replaceWith(await blocoSenha()); document.dispatchEvent(new CustomEvent('paciente-mudou')); }
+      tirar.disabled = true; msg.className = 'sub'; msg.textContent = 'Destrancando os dados… não feche o app.';
+      try { await removerSenha(f.atual.value); fs.replaceWith(await blocoSenha()); document.dispatchEvent(new CustomEvent('paciente-mudou')); }
       catch (e) { tirar.disabled = false; msg.className = 'erro'; msg.textContent = e.message; }
     });
     fs.append(tirar);
@@ -168,7 +171,7 @@ function blocoBackup() {
   const msg = el('p', 'erro');
   fs.append(botao('Baixar cópia de tudo', 'btn leve', async (ev) => {
     ev.target.disabled = true; msg.textContent = '';
-    try { await baixarTudo(supabase); msg.className = 'ok'; msg.textContent = `Cópia baixada em ${dataBR(new Date().toISOString())}.`; }
+    try { const f = await baixarTudo(supabase); msg.className = 'ok'; msg.textContent = `Cópia baixada em ${dataBR(new Date().toISOString())}.` + textoFaltando(f); }
     catch (e) { msg.className = 'erro'; msg.textContent = e.message; }
     ev.target.disabled = false;
   }));

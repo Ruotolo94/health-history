@@ -6,6 +6,12 @@ import { TABELAS } from '../dados.js';
 const VERSAO = 1;
 export const LIMITE_ARQUIVO = 10 * 1024 * 1024;
 const MSG_ESPACO = 'Sem espaço no aparelho. Apague laudos que não precisa mais ou libere espaço e tente de novo.';
+const MSG_TRANCA = 'A senha foi ligada, trocada ou tirada em outra janela. Feche esta janela ou recarregue o app. Nada foi gravado.';
+
+function mesmoSal(a, b) {
+  if (!a || !b) return !a && !b;
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
 
 const CHAVES = { remedio_doenca: ['remedio_id', 'doenca_id'], exame_doenca: ['exame_id', 'doenca_id'] };
 const SEM_CRIADO_EM = new Set(['paciente', 'remedio_doenca', 'exame_doenca']);
@@ -75,14 +81,27 @@ export function criarCliente(db, cofre = null, opcoes = {}) {
     const prontas = [];
     for (const m of mudancas) prontas.push({ ...m, valor: m.valor === undefined || m.loja === 'arquivos' ? m.valor : await fechar(m.valor) });
     opcoes.aoGravar?.(prontas);
-    const lojas = [...new Set(prontas.map((m) => m.loja))];
+    const lojas = [...new Set([...prontas.map((m) => m.loja), 'config'])];
     const tx = db.transaction(lojas, 'readwrite');
-    for (const m of prontas) {
-      const s = tx.objectStore(m.loja);
-      if (m.valor === undefined) s.delete(m.chave); else s.put(m.valor, m.chave);
-    }
-    await new Promise((ok, falha) => { tx.oncomplete = ok; tx.onerror = () => falha(tx.error); tx.onabort = () => falha(tx.error); });
+    let trancaMudou = false;
+    // Antes de gravar, confere se a tranca (senha) ainda é a mesma deste cliente.
+    // Se outra janela ligou, trocou ou tirou a senha, nada é gravado.
+    const req = tx.objectStore('config').get('cofre');
+    req.onsuccess = () => {
+      if (!mesmoSal(req.result?.sal, cofre?.sal)) { trancaMudou = true; tx.abort(); return; }
+      for (const m of prontas) {
+        const s = tx.objectStore(m.loja);
+        if (m.valor === undefined) s.delete(m.chave); else s.put(m.valor, m.chave);
+      }
+    };
+    await new Promise((ok, falha) => {
+      tx.oncomplete = ok;
+      tx.onabort = () => falha(trancaMudou ? new Error(MSG_TRANCA) : tx.error);
+    });
   }
+
+  // Laudos: sem senha a chave é o nome; com senha, um código que não revela o nome.
+  const chaveArquivo = (caminho) => (cofre ? cofre.nomeOpaco(caminho) : caminho);
 
   class Consulta {
     constructor(tabela) { this.tabela = tabela; this.acao = 'select'; this.filtros = []; this.devolver = false; }
@@ -173,7 +192,7 @@ export function criarCliente(db, cofre = null, opcoes = {}) {
           for (const [chave, l] of dados[outra]) if (ids.has(l[col])) mudancas.push({ loja: outra, chave, valor: { ...l, [col]: null } });
         }
         const col = ARQUIVO_DA_LINHA[t];
-        if (col) for (const [, l] of alvo) if (l[col]) mudancas.push({ loja: 'arquivos', chave: l[col], valor: undefined });
+        if (col) for (const [, l] of alvo) if (l[col]) mudancas.push({ loja: 'arquivos', chave: await chaveArquivo(l[col]), valor: undefined });
         await gravar(mudancas);
         return this.devolver ? alvo.map(([, l]) => l) : null;
       }
@@ -187,13 +206,13 @@ export function criarCliente(db, cofre = null, opcoes = {}) {
         const tamanho = arquivo.size ?? arquivo.byteLength;
         if (tamanho > LIMITE_ARQUIVO) return { data: null, error: { message: 'O arquivo é grande demais. Envie arquivos de até 10 MB.' } };
         if (!upsert) {
-          const tx = db.transaction(['arquivos'], 'readonly');
-          if (await prometer(tx.objectStore('arquivos').getKey(caminho)) !== undefined) return { data: null, error: { message: 'Já existe um arquivo com este nome.' } };
+          const chave = await chaveArquivo(caminho);
+          if (await prometer(db.transaction(['arquivos'], 'readonly').objectStore('arquivos').getKey(chave)) !== undefined) return { data: null, error: { message: 'Já existe um arquivo com este nome.' } };
         }
         const bytes = arquivo instanceof Uint8Array ? arquivo : new Uint8Array(await arquivo.arrayBuffer());
         const tipo = contentType ?? arquivo.type ?? 'application/octet-stream';
-        const valor = cofre ? { cifrado: await cofre.cifrar({ tipo, bytes }) } : { tipo, bytes };
-        await gravar([{ loja: 'arquivos', chave: caminho, valor }]);
+        const valor = cofre ? { cifrado: await cofre.cifrar({ tipo, bytes, caminho }) } : { tipo, bytes };
+        await gravar([{ loja: 'arquivos', chave: await chaveArquivo(caminho), valor }]);
         return { data: { path: caminho }, error: null };
       } catch (e) {
         return { data: null, error: erroDe(e) };
@@ -201,8 +220,8 @@ export function criarCliente(db, cofre = null, opcoes = {}) {
     },
     async download(caminho) {
       try {
-        const tx = db.transaction(['arquivos'], 'readonly');
-        const bruto = await prometer(tx.objectStore('arquivos').get(caminho));
+        const chave = await chaveArquivo(caminho);
+        const bruto = await prometer(db.transaction(['arquivos'], 'readonly').objectStore('arquivos').get(chave));
         if (!bruto) return { data: null, error: { message: 'Arquivo não encontrado' } };
         const { tipo, bytes } = bruto.cifrado ? await cofre.decifrar(bruto.cifrado) : bruto;
         return { data: new Blob([bytes], { type: tipo }), error: null };
@@ -212,7 +231,7 @@ export function criarCliente(db, cofre = null, opcoes = {}) {
     },
     async remove(caminhos) {
       try {
-        await gravar(caminhos.map((c) => ({ loja: 'arquivos', chave: c, valor: undefined })));
+        await gravar(await Promise.all(caminhos.map(async (c) => ({ loja: 'arquivos', chave: await chaveArquivo(c), valor: undefined }))));
         return { data: caminhos, error: null };
       } catch (e) {
         return { data: null, error: erroDe(e) };

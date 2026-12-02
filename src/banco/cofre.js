@@ -6,10 +6,14 @@ const ITERACOES = 310_000;
 const texto = new TextEncoder();
 const leitor = new TextDecoder();
 
-async function chaveDa(senha, sal) {
-  const base = await crypto.subtle.importKey('raw', texto.encode(senha), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: ITERACOES },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+// Da senha saem duas chaves: uma tranca o conteúdo (AES-GCM), a outra embaralha os nomes dos laudos (HMAC),
+// para que nem o nome do arquivo fique legível no aparelho.
+async function chavesDa(senha, sal) {
+  const base = await crypto.subtle.importKey('raw', texto.encode(senha), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: ITERACOES }, base, 512));
+  const chave = await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  const nomes = await crypto.subtle.importKey('raw', bits.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return { chave, nomes };
 }
 
 // Valor -> bytes. Arquivos ({ tipo, bytes }) guardam os bytes sem passar por JSON.
@@ -33,9 +37,14 @@ function deBytes(bytes, bin) {
 
 export async function criarCofre(senha, sal = crypto.getRandomValues(new Uint8Array(16))) {
   if (!senha) throw new Error('Informe uma senha.');
-  const chave = await chaveDa(senha, sal);
+  const { chave, nomes } = await chavesDa(senha, sal);
   return {
     sal,
+    // Nome do laudo -> código que não revela o nome (sempre o mesmo para o mesmo nome e senha).
+    async nomeOpaco(caminho) {
+      const assinatura = new Uint8Array(await crypto.subtle.sign('HMAC', nomes, texto.encode(caminho)));
+      return 'x/' + [...assinatura].map((b) => b.toString(16).padStart(2, '0')).join('');
+    },
     async cifrar(valor) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const { bytes, bin } = emBytes(valor);
@@ -75,21 +84,27 @@ async function recifrar(db, de, para) {
     return { loja, chaves, valores };
   }));
   const novos = [];
+  const apagar = [];
   for (const { loja, chaves, valores } of conteudo) {
     for (let i = 0; i < chaves.length; i++) {
       let v = valores[i];
+      let chave = chaves[i];
       if (loja === 'arquivos') {
-        const aberto = v.cifrado ? await de.decifrar(v.cifrado) : v;
-        v = para ? { cifrado: await para.cifrar(aberto) } : aberto;
+        // Sem senha a chave é o próprio nome; com senha, um código que só a senha produz.
+        const aberto = v.cifrado ? await de.decifrar(v.cifrado) : { ...v, caminho: chave };
+        const nova = para ? await para.nomeOpaco(aberto.caminho) : aberto.caminho;
+        if (nova !== chave) { apagar.push(chave); chave = nova; }
+        v = para ? { cifrado: await para.cifrar(aberto) } : { tipo: aberto.tipo, bytes: aberto.bytes };
       } else {
         const aberto = de ? await de.decifrar(v) : v;
         v = para ? await para.cifrar(aberto) : aberto;
       }
-      novos.push([loja, chaves[i], v]);
+      novos.push([loja, chave, v]);
     }
   }
   const config = para ? { sal: para.sal, teste: await para.cifrar('ok') } : undefined;
   const tx = db.transaction([...lojas, 'config'], 'readwrite');
+  for (const chave of apagar) tx.objectStore('arquivos').delete(chave);
   for (const [loja, chave, v] of novos) tx.objectStore(loja).put(v, chave);
   if (config) tx.objectStore('config').put(config, 'cofre'); else tx.objectStore('config').delete('cofre');
   await new Promise((ok, falha) => { tx.oncomplete = ok; tx.onerror = () => falha(tx.error); tx.onabort = () => falha(tx.error); });

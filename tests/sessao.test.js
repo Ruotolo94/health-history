@@ -34,11 +34,13 @@ describe('ciclo do app', () => {
     await app.ativarSenha('primeira senha longa');
     app.trancar();
     expect(await app.desbloquear('primeira senha longa')).toBe(true);
-    await app.mudarSenha('segunda senha longa');
+    await expect(app.mudarSenha('senha atual errada', 'segunda senha longa')).rejects.toThrow(/senha atual/i);
+    await app.mudarSenha('primeira senha longa', 'segunda senha longa');
     app.trancar();
     expect(await app.desbloquear('primeira senha longa')).toBe(false);
     expect(await app.desbloquear('segunda senha longa')).toBe(true);
-    await app.removerSenha();
+    await expect(app.removerSenha('primeira senha longa')).rejects.toThrow(/senha atual/i);
+    await app.removerSenha('segunda senha longa');
     app.trancar();
     expect(await app.sessaoAtual()).toMatchObject({ aberto: true });
     expect((await app.supabase.from('paciente').select('nome').maybeSingle()).data.nome).toBe('F');
