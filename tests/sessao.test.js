@@ -46,6 +46,12 @@ describe('ciclo do app', () => {
     expect((await app.supabase.from('paciente').select('nome').maybeSingle()).data.nome).toBe('F');
   });
 
+  it('começar com os dados básicos guarda tudo no paciente', async () => {
+    await app.comecar({ dados: { nome: 'Fulana', nascimento: '1980-01-02', sexo: 'feminino', altura_cm: 165, peso_kg: 60.5, tipo_sanguineo: 'O+' } });
+    const { data } = await app.supabase.from('paciente').select('*').maybeSingle();
+    expect(data).toMatchObject({ nome: 'Fulana', nascimento: '1980-01-02', altura_cm: 165, peso_kg: 60.5, tipo_sanguineo: 'O+' });
+  });
+
   it('config simples: grava e lê', async () => {
     await app.gravarConfig('ultimo_backup', '2026-12-01T10:00:00Z');
     expect(await app.lerConfig('ultimo_backup')).toBe('2026-12-01T10:00:00Z');

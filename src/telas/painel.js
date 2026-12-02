@@ -79,10 +79,22 @@ export async function telaPainel(raiz, sessao = {}) {
     const c = el('div', 'aviso');
     if (sessao.papel === 'dono') {
       c.append(el('h2', null, 'Seu prontuário ainda está vazio'),
-        el('p', null, 'Comece cadastrando, nesta ordem: seus médicos, suas doenças, os remédios que toma e as alergias. Os exames podem vir depois.'));
-      const ir = el('a', 'btn', 'Começar o cadastro'); ir.href = '#/cadastro';
-      ir.addEventListener('click', () => sessionStorage.setItem('abaCadastro', 'medicos'));
-      c.append(ir);
+        el('p', null, 'Siga estes passos, na ordem. Dá para parar e continuar quando quiser.'));
+      const passos = el('ol', 'passos');
+      const temDados = p.paciente?.nascimento || p.paciente?.altura_cm || p.paciente?.peso_kg;
+      for (const [texto, destino, aba] of [
+        [temDados ? 'Seus dados (nome, nascimento, altura, peso): conferir ou completar' : 'Seus dados: nome, nascimento, altura, peso, tipo sanguíneo', '#/configuracoes', null],
+        ['Seus médicos e especialidades', '#/cadastro', 'medicos'],
+        ['Doenças e diagnósticos', '#/cadastro', 'doencas'],
+        ['Remédios que você toma', '#/cadastro', 'remedios'],
+        ['Alergias', '#/cadastro', 'alergias'],
+        ['Exames: o laudo e os valores (ou importe de uma planilha)', '#/cadastro', 'exames'],
+      ]) {
+        const a = el('a', null, texto); a.href = destino;
+        if (aba) a.addEventListener('click', () => sessionStorage.setItem('abaCadastro', aba));
+        const li = el('li'); li.append(a); passos.append(li);
+      }
+      c.append(passos);
     } else {
       c.append(el('p', null, 'O paciente ainda não cadastrou informações.'));
     }

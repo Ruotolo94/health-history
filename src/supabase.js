@@ -51,10 +51,12 @@ export async function sessaoAtual() {
   return { aberto: true, papel: 'dono' };
 }
 
-export async function comecar({ nome, senha }) {
+// dados: os dados básicos do paciente (nome, nascimento, altura...). nome sozinho também serve.
+export async function comecar({ nome, senha, dados }) {
   cofreAtual = senha ? await ligarSenha(db, senha) : null;
   cliente = criarCliente(db, cofreAtual);
-  if (nome) await cliente.from('paciente').upsert({ id: true, nome, atualizado_em: new Date().toISOString() });
+  const paciente = dados ?? (nome ? { nome } : null);
+  if (paciente) await cliente.from('paciente').upsert({ id: true, ...paciente, atualizado_em: new Date().toISOString() });
   await gravarConfig('iniciado', new Date().toISOString());
   try { await navigator.storage?.persist?.(); } catch { /* o navegador pode recusar; os dados ficam assim mesmo */ }
 }
