@@ -12,7 +12,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "privacidade": "node scripts/conferir-privacidade.mjs"
+    "privacidade": "node scripts/conferir-privacidade.mjs",
+    "icones": "node scripts/gerar-icones.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.3"

@@ -3,9 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
+    <!-- Nada é carregado de fora: sem fontes, scripts ou análises de terceiros. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="referrer" content="no-referrer" />
-    <title>Prontuário</title>
+    <meta name="theme-color" content="#111111" />
+    <meta name="description" content="Prontuário pessoal que fica só no seu aparelho." />
+    <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />
+    <title>Health History</title>
   </head>
   <body>
     <div id="app"></div>
