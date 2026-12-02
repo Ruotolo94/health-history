@@ -48,3 +48,29 @@ export function casarLaudos(exames, nomes) {
     return { arquivo, exame_id: melhor.id };
   });
 }
+
+const mesmo = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+// Faixa de referência e unidade já usadas para esta medição (do exame mais recente), para não digitar de novo.
+export function ultimaReferencia(medicoes, exames, nome, serie = null) {
+  const dataDe = new Map(exames.map((e) => [e.id, e.data]));
+  const achadas = medicoes
+    .filter((m) => mesmo(m.nome, nome) && mesmo(m.serie, serie) && dataDe.has(m.exame_id))
+    .sort((a, b) => dataDe.get(b.exame_id).localeCompare(dataDe.get(a.exame_id)));
+  if (!achadas.length) return null;
+  const m = achadas[0];
+  return { unidade: m.unidade, ref_min: m.ref_min ?? null, ref_max: m.ref_max ?? null, data: dataDe.get(m.exame_id) };
+}
+
+// Nomes de exames já usados, sem repetir (ignora maiúsculas e espaços), do mais usado para o menos.
+export function nomesDeExames(exames) {
+  const conta = new Map();
+  for (const e of exames) {
+    const k = String(e.nome ?? '').trim().toLowerCase();
+    if (!k) continue;
+    const atual = conta.get(k) ?? { nome: String(e.nome).trim(), n: 0 };
+    atual.n += 1;
+    conta.set(k, atual);
+  }
+  return [...conta.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome)).map((x) => x.nome);
+}

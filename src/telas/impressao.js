@@ -68,7 +68,7 @@ export async function telaImpressao(raiz, _estado, agora = new Date()) {
       .map((r) => [r.nome, r.dose, r.frequencia].filter(Boolean).join(' · '))),
     secao('Últimos resultados', ultimos.length ? tabela(['Medição', 'Último valor', 'Data', 'Referência do laudo', 'Situação'], ultimos) : null, 'Nenhum resultado cadastrado.'),
     secao('Exames', p.exames.length ? tabela(['Data', 'Exame', 'Especialidade', 'Resumo'],
-      p.exames.map((e) => [dataBR(e.data), e.nome, e.especialidade, e.resumo]), 'lista-exames') : null),
+      p.exames.map((e) => [dataBR(e.data), e.local ? `${e.nome} · ${e.local}` : e.nome, e.especialidade, e.resumo]), 'lista-exames') : null),
     secao('Histórico (cirurgias, internações, família)', p.historico.map((h) => [h.data ? dataBR(h.data) : null, h.texto].filter(Boolean).join(' · '))));
   document.title = `Resumo de saúde · ${nome}`;
 

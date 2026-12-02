@@ -1,6 +1,7 @@
 import { supabase } from '../supabase.js';
 import { carregarTudo } from '../dados.js';
-import { validarMedicao, sugestoes, casarLaudos } from '../cadastro-regras.js';
+import { validarMedicao, sugestoes, casarLaudos, ultimaReferencia, nomesDeExames } from '../cadastro-regras.js';
+import { abrirLaudo } from '../dados.js';
 import { baixarTudo, textoFaltando } from '../backup.js';
 import { formatar } from '../logica.js';
 import { lerCsv, planoDeImportacao, aplicarImportacao } from '../importar-csv.js';
@@ -80,13 +81,14 @@ export async function telaCadastro(raiz) {
         ['O que acontece', { name: 'reacao', placeholder: 'Ex.: manchas vermelhas na pele' }],
       ] },
     { id: 'exames', titulo: 'Exames e medições', tabela: 'exames', ordem: (a, b) => b.data.localeCompare(a.data),
-      explica: 'Cada exame com a data, o laudo em PDF e os valores. Depois de salvar o exame, aparece embaixo o espaço para incluir os valores (ex.: Creatinina 1,37 mg/dL), que viram os gráficos do resumo.',
+      explica: '1) Cadastre o exame (nome, data e, se tiver, o laudo em PDF ou foto). 2) Depois de salvar, inclua embaixo os valores do laudo (ex.: Creatinina 1,37 mg/dL): são eles que viram os gráficos do Resumo.',
       vazio: 'Nenhum exame cadastrado.',
       resumo: (x) => `${dataBR(x.data)} · ${x.nome}`,
       campos: () => [
-        ['Nome do exame', { name: 'nome', required: '', placeholder: 'Ex.: Exame de sangue' }],
+        ['Nome do exame', { name: 'nome', required: '', list: 'nomes-exames', autocomplete: 'off', placeholder: 'Ex.: Exame de sangue' }],
         ['Data do exame', { name: 'data', type: 'date', required: '' }],
         ['sel', 'Pedido por', 'especialidade_id', especialidades],
+        ['Laboratório ou local', { name: 'local', placeholder: 'Ex.: Laboratório X' }],
         ['Resumo em poucas palavras', { name: 'resumo', tag: 'textarea', placeholder: 'Ex.: creatinina acima da referência; resto normal' }],
         ['multi', 'Ligado a qual doença', 'doencas', doencasOp, 'exame_doenca', 'exame_id', 'doenca_id'],
         ['Laudo (PDF, JPG ou PNG, até 10 MB)', { name: 'arquivo', type: 'file', accept: '.pdf,.jpg,.jpeg,.png' }],
@@ -116,7 +118,7 @@ export async function telaCadastro(raiz) {
     area.append(secao(SECOES.find((s) => s.id === aba)));
   }
 
-  function secao(s, editando = null) {
+  function secao(s, editando = null, aviso = null) {
     const sec = el('section');
     const card = el('div', 'card');
     sec.append(el('h2', null, s.titulo), el('p', 'sub', s.explica), card);
@@ -142,7 +144,7 @@ export async function telaCadastro(raiz) {
 
     const f = el('form', 'campos');
     const erro = el('p', 'erro');
-    f.append(el('h3', null, editando ? 'Corrigir' : 'Incluir novo'));
+    f.append(el('h3', null, !editando ? 'Incluir novo' : s.id === 'exames' ? `Exame: ${editando.nome} · ${dataBR(editando.data)}` : 'Corrigir'));
     const grade = el('div', 'grade-form');
     const multis = [];
     for (const c of s.campos()) {
@@ -161,19 +163,30 @@ export async function telaCadastro(raiz) {
     const salvar = el('button', 'btn', 'Salvar'); salvar.type = 'submit';
     const acoes = el('div', 'linha'); acoes.append(salvar);
     if (editando) acoes.append(botao('Cancelar', 'btn leve', () => sec.replaceWith(secao(s))));
-    f.append(grade, erro, acoes);
+    let laudoAtual = null;
+    if (s.id === 'exames') {
+      const nomes = document.createElement('datalist'); nomes.id = 'nomes-exames';
+      for (const n of nomesDeExames(d.exames)) { const o = el('option'); o.value = n; nomes.append(o); }
+      f.append(nomes);
+      const arq = grade.querySelector('input[name=arquivo]');
+      if (editando?.arquivo_path) {
+        arq.previousSibling.textContent = 'Trocar o laudo (PDF, JPG ou PNG, até 10 MB)';
+        laudoAtual = estadoLaudo(editando);
+      }
+    }
+    f.append(grade, ...(laudoAtual ? [laudoAtual] : []), erro, acoes);
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       salvar.disabled = true; erro.textContent = '';
       try {
         const id = await gravar(s, f, editando, multis);
         await recarregar();
-        const novo = secao(s, s.extra ? d[s.tabela].find((x) => x.id === id) : null);
+        const novo = secao(s, s.extra ? d[s.tabela].find((x) => x.id === id) : null, editando ? 'Exame atualizado.' : 'Exame salvo. Agora inclua abaixo os valores do laudo.');
         sec.replaceWith(novo);
       } catch (e) { erro.textContent = e.message; salvar.disabled = false; }
     });
     card.append(f);
-    if (editando && s.extra) card.append(s.extra(editando));
+    if (editando && s.extra) card.append(s.extra(editando, aviso));
     return sec;
   }
 
@@ -263,7 +276,7 @@ export async function telaCadastro(raiz) {
   // Anexar vários laudos de uma vez: cada arquivo é ligado ao exame pela data no nome (AAAA-MM-DD).
   function envioEmLote() {
     const box = el('details', 'lote');
-    box.append(el('summary', null, 'Anexar vários laudos de uma vez'));
+    box.append(el('summary', null, 'Anexar laudos (PDF ou foto) a exames já cadastrados'));
     const corpo = el('div', 'campos');
     corpo.append(el('p', 'sub', 'Escolha os PDFs (pode marcar vários). Arquivos que começam com a data, como 2026-10-23-exame.pdf, já vêm ligados ao exame certo. Confira e ajuste antes de enviar.'));
     const entrada = document.createElement('input');
@@ -316,44 +329,105 @@ export async function telaCadastro(raiz) {
     return box;
   }
 
-  function editorMedicoes(exame) {
-    const box = el('div');
-    box.append(el('h3', null, `Valores do exame de ${dataBR(exame.data)}`), el('p', 'sub', 'Copie do laudo cada valor que você quer acompanhar no gráfico, com a unidade e a faixa de referência do próprio laudo.'));
+  // Mostra se o exame já tem laudo, com abrir, baixar e remover.
+  function estadoLaudo(exame) {
+    const caixa = el('div', 'laudo-atual');
+    const msg = el('span', 'erro');
+    const nome = exame.arquivo_path.split('/').pop();
+    caixa.append(el('span', null, `Laudo anexado: ${nome}`),
+      botao('Abrir', 'btn leve', async () => {
+        msg.textContent = '';
+        try { window.open(await abrirLaudo(supabase, exame.arquivo_path), '_blank', 'noopener'); }
+        catch { msg.textContent = 'Não foi possível abrir o laudo.'; }
+      }),
+      botao('Baixar', 'btn leve', async () => {
+        msg.textContent = '';
+        try {
+          const a = document.createElement('a');
+          a.href = await abrirLaudo(supabase, exame.arquivo_path); a.download = nome; a.click();
+        } catch { msg.textContent = 'Não foi possível baixar o laudo.'; }
+      }),
+      botao('Remover laudo', 'btn leve perigo', async () => {
+        if (!confirm('Remover o laudo deste exame? Os valores e o exame continuam.')) return;
+        const { error } = await supabase.from('exames').update({ arquivo_path: null }).eq('id', exame.id);
+        if (error) { msg.textContent = 'Não foi possível remover.'; return; }
+        await supabase.storage.from('laudos').remove([exame.arquivo_path]);
+        await recarregar(); desenhar();
+      }), msg);
+    return caixa;
+  }
+
+  // Valores do exame: incluir, editar e apagar. Unidade e faixa vêm sozinhas quando a medição já foi usada antes.
+  function editorMedicoes(exame, aviso = null) {
+    const box = el('div', 'editor-valores');
+    box.append(el('h3', null, `Valores do exame de ${dataBR(exame.data)}`));
+    if (aviso) box.append(el('p', 'ok', aviso));
+    box.append(el('p', 'sub', 'Copie do laudo cada valor que você quer acompanhar no gráfico. Se a medição já apareceu em outro exame, a unidade e a faixa de referência vêm preenchidas: só confira.'));
     const ul = el('ul', 'lista-cad');
-    for (const m of d.medicoes.filter((x) => x.exame_id === exame.id)) {
+    const minhas = d.medicoes.filter((x) => x.exame_id === exame.id);
+    if (!minhas.length) ul.append(el('li', 'sub', 'Nenhum valor ainda. Inclua abaixo.'));
+    let editando = null;
+    const f = el('form', 'campos'), erro = el('p', 'erro'), dica = el('p', 'sub'), grade = el('div', 'grade-form');
+    const titulo = el('h3', null, 'Incluir valor');
+    const num = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+    const add = el('button', 'btn', 'Incluir valor'); add.type = 'submit';
+    const cancelar = botao('Cancelar', 'btn leve', () => box.replaceWith(editorMedicoes(exame)));
+    cancelar.hidden = true;
+    for (const m of minhas) {
       const li = el('li');
-      const faixa = [m.ref_min, m.ref_max].some((v) => v !== null) ? ` (ref. ${m.ref_min ?? ''} a ${m.ref_max ?? ''})` : '';
-      li.append(el('span', null, `${m.nome}${m.serie ? ' · ' + m.serie : ''}: ${formatar(Number(m.valor), m.casas)} ${m.unidade}${faixa}`),
-        botao('Apagar', 'btn perigo', async () => {
-          if (!confirm(`Apagar ${m.nome}?`)) return;
-          await supabase.from('medicoes').delete().eq('id', m.id);
-          await recarregar(); box.replaceWith(editorMedicoes(exame));
-        }));
+      const faixa = [m.ref_min, m.ref_max].some((v) => v !== null && v !== undefined) ? ` (ref. ${num(m.ref_min)} a ${num(m.ref_max)})` : '';
+      const acoes = el('div', 'linha');
+      acoes.append(botao('Editar', 'btn leve', () => {
+        editando = m;
+        for (const k of ['nome', 'serie', 'unidade']) f.elements[k].value = m[k] ?? '';
+        f.elements.valor.value = num(Number(m.valor).toFixed(m.casas ?? 0));
+        f.elements.ref_min.value = num(m.ref_min); f.elements.ref_max.value = num(m.ref_max);
+        titulo.textContent = `Corrigir: ${m.nome}`; add.textContent = 'Salvar alteração'; cancelar.hidden = false;
+        dica.textContent = '';
+        f.scrollIntoView({ block: 'center' });
+      }), botao('Apagar', 'btn perigo', async () => {
+        if (!confirm(`Apagar ${m.nome}?`)) return;
+        await supabase.from('medicoes').delete().eq('id', m.id);
+        await recarregar(); box.replaceWith(editorMedicoes(exame));
+      }));
+      li.append(el('span', null, `${m.nome}${m.serie ? ' · ' + m.serie : ''}: ${formatar(Number(m.valor), m.casas)} ${m.unidade}${faixa}`), acoes);
       ul.append(li);
     }
     box.append(ul);
-    const f = el('form', 'campos'), erro = el('p', 'erro'), grade = el('div', 'grade-form');
     const lista = document.createElement('datalist'); lista.id = 'nomes-medicao';
     const nomeCampo = campo('O que foi medido', { name: 'nome', list: 'nomes-medicao', required: '', autocomplete: 'off', placeholder: 'Ex.: Creatinina' });
-    grade.append(nomeCampo, campo('Parte (só se tiver duas, como na pressão)', { name: 'serie', placeholder: 'Ex.: Sistólica' }),
+    const serieCampo = campo('Parte (só se tiver duas, como na pressão)', { name: 'serie', placeholder: 'Ex.: Sistólica' });
+    grade.append(nomeCampo, serieCampo,
       campo('Resultado', { name: 'valor', inputmode: 'decimal', required: '', placeholder: 'Ex.: 1,37' }), campo('Unidade', { name: 'unidade', required: '', placeholder: 'Ex.: mg/dL' }),
       campo('Referência: de', { name: 'ref_min', inputmode: 'decimal', placeholder: 'Ex.: 0,70' }), campo('Referência: até', { name: 'ref_max', inputmode: 'decimal', placeholder: 'Ex.: 1,30' }));
+    // Preenche unidade e faixa a partir da última vez que esta medição apareceu.
+    function preencher() {
+      if (editando) return;
+      const ref = ultimaReferencia(d.medicoes, d.exames, f.elements.nome.value, f.elements.serie.value.trim() || null);
+      dica.textContent = '';
+      if (!ref) return;
+      f.elements.unidade.value = ref.unidade ?? '';
+      f.elements.ref_min.value = num(ref.ref_min); f.elements.ref_max.value = num(ref.ref_max);
+      dica.textContent = `Unidade e faixa preenchidas a partir do exame de ${dataBR(ref.data)}. Mude só se o laudo novo trouxer outra faixa.`;
+    }
     nomeCampo.lastChild.addEventListener('input', (ev) => {
       lista.textContent = '';
-      const sug = sugestoes(d.medicoes, ev.target.value);
-      for (const x of sug) { const o = el('option'); o.value = x.nome; o.label = x.unidade; lista.append(o); }
-      const igual = sug.find((x) => x.nome === ev.target.value);
-      if (igual && !f.unidade.value) f.unidade.value = igual.unidade;
+      for (const x of sugestoes(d.medicoes, ev.target.value)) { const o = el('option'); o.value = x.nome; o.label = x.unidade; lista.append(o); }
     });
-    const add = el('button', 'btn', 'Incluir valor'); add.type = 'submit';
-    f.append(grade, lista, erro, add);
+    nomeCampo.lastChild.addEventListener('change', preencher);
+    serieCampo.lastChild.addEventListener('change', preencher);
+    const linhaBotoes = el('div', 'linha'); linhaBotoes.append(add, cancelar);
+    f.append(titulo, grade, lista, dica, erro, linhaBotoes);
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const v = validarMedicao(Object.fromEntries(new FormData(f)));
       if (v.erro) { erro.textContent = v.erro; return; }
-      const { error } = await supabase.from('medicoes').insert({ ...v, exame_id: exame.id });
-      if (error) { erro.textContent = 'Não foi possível salvar a medição.'; return; }
-      await recarregar(); box.replaceWith(editorMedicoes(exame));
+      const { error } = editando
+        ? await supabase.from('medicoes').update(v).eq('id', editando.id)
+        : await supabase.from('medicoes').insert({ ...v, exame_id: exame.id });
+      if (error) { erro.textContent = `Não foi possível salvar: ${error.message}`; return; }
+      await recarregar();
+      box.replaceWith(editorMedicoes(exame, editando ? 'Valor corrigido.' : 'Valor incluído. Ele já aparece no gráfico do Resumo.'));
     });
     box.append(f);
     return box;

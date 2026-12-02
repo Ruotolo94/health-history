@@ -211,7 +211,7 @@ export async function telaPainel(raiz, sessao = {}) {
   }
   const grade = el('div', 'grade'); secMed.append(legenda, grade);
   const det = el('section', 'det'); det.setAttribute('aria-live', 'polite');
-  const secEx = el('section'); secEx.append(el('h2', null, 'Laudos'), el('p', 'sub', 'Todos os exames, do mais recente para o mais antigo. Abra um para ver o resumo, os valores e o laudo original.'));
+  const secEx = el('section'); secEx.append(el('h2', null, 'Exames'), el('p', 'sub', 'Todos os exames, do mais recente para o mais antigo. Abra um para ver o resumo, os valores e o laudo (PDF ou foto), se houver.'));
   const listaEx = el('div', 'card'); secEx.append(listaEx);
   raiz.append(secMed, det, secEx,
     el('footer', null, '"Dentro", "acima" e "abaixo" só comparam o valor com a faixa de referência do próprio laudo. A avaliação é do médico.'));
@@ -399,7 +399,7 @@ export async function telaPainel(raiz, sessao = {}) {
     listaEx.textContent = '';
     const lista = p.exames.filter((e) => vis.has(e.id) && achados.has(e.id)
       && (!sit.value || e.medicoes.some((m) => situacao([{ valor: Number(m.valor), ref_min: m.ref_min, ref_max: m.ref_max }]) === sit.value)));
-    if (!lista.length) { listaEx.append(el('p', 'sub', busca.value.trim() ? 'Nenhum laudo com essa busca.' : 'Nenhum exame neste período.')); return; }
+    if (!lista.length) { listaEx.append(el('p', 'sub', busca.value.trim() ? 'Nenhum exame com essa busca.' : 'Nenhum exame neste período.')); return; }
     lista.forEach((x, i) => {
       const d = el('details'); if (!i) d.open = true;
       const s = el('summary');
@@ -411,10 +411,16 @@ export async function telaPainel(raiz, sessao = {}) {
         for (const m of x.medicoes) ul.append(el('li', null, `${m.nome}${m.serie ? ' (' + m.serie + ')' : ''}: ${formatar(Number(m.valor), m.casas)} ${m.unidade}`));
         corpo.append(ul);
       }
+      if (x.local) corpo.append(el('p', 'sub', x.local));
+      if (!x.arquivo_path) corpo.append(el('p', 'sub', 'Sem laudo anexado. Anexe em Editar prontuário → Exames e medições.'));
       if (x.arquivo_path) {
         const msg = el('span', 'erro');
         corpo.append(el('div', 'linha'));
-        corpo.lastChild.append(botao('Abrir laudo', 'btn leve', async () => {
+        corpo.lastChild.append(botao('Baixar laudo', 'btn leve', async () => {
+          msg.textContent = '';
+          try { const a = document.createElement('a'); a.href = await abrirLaudo(supabase, x.arquivo_path); a.download = x.arquivo_path.split('/').pop(); a.click(); }
+          catch { msg.textContent = 'Não foi possível baixar o laudo.'; }
+        }), botao('Abrir laudo', 'btn leve', async () => {
           msg.textContent = '';
           const janela = window.open('', '_blank'); // com 'noopener' o navegador devolve null
           if (janela) janela.opener = null;
