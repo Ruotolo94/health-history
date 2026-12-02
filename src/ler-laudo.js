@@ -8,7 +8,7 @@ const PULAR = ['página', 'pagina', 'paciente', 'data', 'coleta', 'nascimento', 
   'material', 'laboratório', 'laboratorio', 'liberado', 'emissão', 'emissao', 'pedido', 'convênio', 'convenio', 'médico', 'medico', 'sexo',
   'valor de referência', 'valores de referência', 'referência', 'resultado', 'protocolo', 'atendimento', 'cadastro'];
 
-const numero = (t) => lerNumero(String(t).replace(/[:;]$/, ''));
+const numero = (t) => lerNumero(String(t).replace(/[:;]$/, ''), 'pt');
 const casasDe = (t) => (String(t).split(',')[1]?.replace(/\D/g, '').length ?? 0);
 
 function ehUnidade(t) {
@@ -25,11 +25,11 @@ function nomeBonito(nome) {
 function faixa(resto) {
   const n = String.raw`(\d[\d.,]*)`;
   let m = resto.match(new RegExp(`${n}\\s*(?:a|à|-|–|até)\\s*${n}`, 'i'));
-  if (m) return { ref_min: lerNumero(m[1]), ref_max: lerNumero(m[2]) };
+  if (m) return { ref_min: lerNumero(m[1], 'pt'), ref_max: lerNumero(m[2], 'pt') };
   m = resto.match(new RegExp(`(?:inferior a|menor que|abaixo de|até|<=?|≤)\\s*${n}`, 'i'));
-  if (m) return { ref_min: null, ref_max: lerNumero(m[1]) };
+  if (m) return { ref_min: null, ref_max: lerNumero(m[1], 'pt') };
   m = resto.match(new RegExp(`(?:superior a|maior que|acima de|>=?|≥)\\s*${n}`, 'i'));
-  if (m) return { ref_min: lerNumero(m[1]), ref_max: null };
+  if (m) return { ref_min: lerNumero(m[1], 'pt'), ref_max: null };
   return { ref_min: null, ref_max: null };
 }
 

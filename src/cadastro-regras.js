@@ -1,18 +1,21 @@
 import { lerNumero } from './logica.js';
+import { idiomaAtual } from './i18n.js';
 
-export function validarMedicao(f) {
+// idioma: como ler os números (português: 1,37; inglês: 1.37). Por padrão, o idioma do app.
+export function validarMedicao(f, idioma = idiomaAtual()) {
   const nome = String(f.nome ?? '').trim();
   const unidade = String(f.unidade ?? '').trim();
   if (!nome) return { erro: 'Informe o nome da medição' };
   if (!unidade) return { erro: 'Informe a unidade' };
-  const valor = lerNumero(f.valor);
+  const valor = lerNumero(f.valor, idioma);
   if (valor === null) return { erro: 'Valor inválido' };
-  const ref_min = lerNumero(f.ref_min);
-  const ref_max = lerNumero(f.ref_max);
+  const ref_min = lerNumero(f.ref_min, idioma);
+  const ref_max = lerNumero(f.ref_max, idioma);
   if (String(f.ref_min ?? '').trim() && ref_min === null) return { erro: 'Referência mínima inválida' };
   if (String(f.ref_max ?? '').trim() && ref_max === null) return { erro: 'Referência máxima inválida' };
   if (ref_min !== null && ref_max !== null && ref_min > ref_max) return { erro: 'A referência mínima é maior que a máxima' };
-  const decimal = String(f.valor).trim().split(',')[1];
+  const bruto = String(f.valor).trim();
+  const decimal = idioma === 'en' ? bruto.replace(/,/g, '').split('.')[1] : bruto.split(',')[1];
   const casas = Math.min(decimal ? decimal.length : 0, 4);
   const serie = String(f.serie ?? '').trim() || null;
   return { nome, serie, valor, unidade, ref_min, ref_max, casas };

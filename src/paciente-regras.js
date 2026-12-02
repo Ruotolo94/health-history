@@ -1,3 +1,4 @@
+import { localeAtual } from './i18n.js';
 // Regras dos dados do paciente e da ordem dos quadros do resumo (sem tela, fáceis de testar).
 import { lerNumero } from './logica.js';
 import { situacao } from './logica.js';
@@ -40,8 +41,8 @@ export function validarPaciente(f, hoje = new Date()) {
 export function resumoPaciente(p, hoje = new Date()) {
   if (!p) return [];
   const anos = idade(p.nascimento, hoje);
-  const nasc = p.nascimento ? p.nascimento.split('-').reverse().join('/') : null;
-  const num = (v) => String(v).replace('.', ',');
+  const nasc = p.nascimento ? new Date(p.nascimento + 'T12:00:00').toLocaleDateString(localeAtual(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
+  const num = (v) => Number(v).toLocaleString(localeAtual());
   const linhas = [
     ['Idade', anos !== null ? `${anos} anos (nascido em ${nasc})` : null],
     ['Sexo biológico', p.sexo ? p.sexo[0].toUpperCase() + p.sexo.slice(1) : null],

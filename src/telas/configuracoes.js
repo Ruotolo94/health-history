@@ -1,3 +1,4 @@
+import { numCampo, IDIOMAS, idiomaAtual, salvarIdioma } from '../i18n.js';
 // Aba Configurações.
 // Dados do paciente, cópia de segurança, senha deste aparelho e aparência.
 import { supabase, temSenha, ativarSenha, mudarSenha, removerSenha } from '../supabase.js';
@@ -83,6 +84,22 @@ function grupoOpcoes(g) {
   return fs;
 }
 
+// Idioma do app: português (Brasil) ou inglês (EUA). Recarrega para trocar tudo de uma vez.
+function blocoIdioma() {
+  const fs = el('fieldset', 'card opcoes');
+  fs.append(el('legend', null, 'Idioma'), el('p', 'sub', 'Escolha o idioma do app.'));
+  for (const [valor, nome] of IDIOMAS) {
+    const lb = el('label', 'opcao');
+    const r = el('input');
+    Object.assign(r, { type: 'radio', name: 'idioma', value: valor, checked: valor === idiomaAtual() });
+    r.addEventListener('change', () => { salvarIdioma(valor); location.reload(); });
+    const tx = el('span'); tx.append(el('b', null, nome)); tx.setAttribute('data-sem-traducao', '');
+    lb.append(r, tx);
+    fs.append(lb);
+  }
+  return fs;
+}
+
 function bloco(titulo, ajuda) {
   const fs = el('fieldset', 'card opcoes');
   fs.append(el('legend', null, titulo));
@@ -138,8 +155,8 @@ function formPaciente(p) {
     campo('Data de nascimento', { name: 'nascimento', type: 'date', value: v('nascimento') }),
     seletor('Sexo biológico', 'sexo', [['', 'Não informar'], ['masculino', 'Masculino'], ['feminino', 'Feminino']], v('sexo')),
     seletor('Tipo sanguíneo', 'tipo_sanguineo', [['', 'Não informar'], ...TIPOS_SANGUE.map((t) => [t, t])], v('tipo_sanguineo')),
-    campo('Altura (cm)', { name: 'altura_cm', inputmode: 'decimal', value: v('altura_cm').replace('.', ',') }),
-    campo('Peso (kg)', { name: 'peso_kg', inputmode: 'decimal', value: v('peso_kg').replace('.', ',') }),
+    campo('Altura (cm)', { name: 'altura_cm', inputmode: 'decimal', value: numCampo(p?.altura_cm) }),
+    campo('Peso (kg)', { name: 'peso_kg', inputmode: 'decimal', value: numCampo(p?.peso_kg) }),
     campo('Contato de emergência: nome', { name: 'emergencia_nome', maxlength: '120', value: v('emergencia_nome') }),
     campo('Parentesco', { name: 'emergencia_parentesco', maxlength: '60', value: v('emergencia_parentesco') }),
     campo('Telefone', { name: 'emergencia_telefone', type: 'tel', maxlength: '30', value: v('emergencia_telefone') }),
@@ -206,6 +223,7 @@ export async function telaConfiguracoes(raiz) {
   esq.append(el('h3', 'secao', 'Paciente'), formPaciente(p));
   dir.append(el('h3', 'secao', 'Cópia de segurança'), blocoBackup(), el('h3', 'secao', 'Proteção'), await blocoSenha());
   grade.append(esq, dir);
+  aparencia.prepend(blocoIdioma());
   sec.append(grade, el('h3', 'secao', 'Aparência'), aparencia);
   raiz.append(sec);
 }

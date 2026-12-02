@@ -1,4 +1,5 @@
 // Regras do painel. Só compara números com a faixa do laudo; não interpreta.
+import { idiomaAtual, localeAtual } from './i18n.js';
 
 export const TEXTO_SITUACAO = {
   dentro: 'Dentro da referência',
@@ -17,7 +18,7 @@ export function situacao(itens) {
 }
 
 export const formatar = (v, casas = 0) =>
-  v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  v.toLocaleString(localeAtual(), { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 export function variacao(atual, anterior, casas = 0) {
   if (!anterior) return 'primeira medição';
@@ -29,11 +30,13 @@ export function variacao(atual, anterior, casas = 0) {
     .join(' / ');
 }
 
-export function lerNumero(texto) {
+// Texto digitado -> número. Português: 1,37 e 6.500 (milhar). Inglês: 1.37 e 6,500 (milhar).
+export function lerNumero(texto, idioma = idiomaAtual()) {
   const t = String(texto ?? '').trim();
   if (!t) return null;
   let s = t;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  if (idioma === 'en') s = s.replace(/,/g, '');
+  else if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // "252.000" é milhar no Brasil
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   return Number(s);

@@ -1,3 +1,5 @@
+import { t } from '../i18n.js';
+import { localeAtual } from '../i18n.js';
 import { supabase, lerConfig } from '../supabase.js';
 import { baixarTudo, precisaLembrete, textoFaltando } from '../backup.js';
 import { carregarTudo, montarPainel, abrirLaudo } from '../dados.js';
@@ -56,7 +58,7 @@ function faixaTexto(g, p) {
     const s = g.series[i] ? g.series[i] + ': ' : '';
     const a = r.ref_min !== null && r.ref_min !== undefined ? formatar(Number(r.ref_min), g.casas) : null;
     const b = r.ref_max !== null && r.ref_max !== undefined ? formatar(Number(r.ref_max), g.casas) : null;
-    return s + (a && b ? `${a} a ${b}` : b ? `até ${b}` : a ? `a partir de ${a}` : 'sem faixa');
+    return s + t(a && b ? `${a} a ${b}` : b ? `até ${b}` : a ? `a partir de ${a}` : 'sem faixa');
   }).join('; ');
 }
 
@@ -149,7 +151,7 @@ export async function telaPainel(raiz, sessao = {}) {
     if (pac.nascimento) resto.unshift(['Nascimento', pac.nascimento.split('-').reverse().join('/')]);
     if (resto.length) {
       const dl = el('dl');
-      for (const [k, v] of resto) { const d = el('div'); d.append(el('dt', null, (EMOJI_DADO[k] ? EMOJI_DADO[k] + ' ' : '') + k), el('dd', null, v)); dl.append(d); }
+      for (const [k, v] of resto) { const d = el('div'); d.append(el('dt', null, (EMOJI_DADO[k] ? EMOJI_DADO[k] + ' ' : '') + t(k)), el('dd', null, v)); dl.append(d); }
       c.append(dl);
     }
     raiz.append(c);
@@ -368,7 +370,7 @@ export async function telaPainel(raiz, sessao = {}) {
     ps.forEach((x) => {
       const px = X(+dia(x.data)); if (px - ultX < 64) return; ultX = px;
       const tx = sv('text', { x: px, y: h - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)' });
-      tx.textContent = dia(x.data).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }); s.append(tx);
+      tx.textContent = dia(x.data).toLocaleDateString(localeAtual(), { month: 'short', year: '2-digit' }); s.append(tx);
     });
     const cross = sv('line', { y1: T, y2: h - B, stroke: 'var(--axis)', visibility: 'hidden' }); s.append(cross);
     g.series.forEach((serie, i) => {

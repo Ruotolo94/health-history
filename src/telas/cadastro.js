@@ -1,3 +1,4 @@
+import { idiomaAtual, numCampo } from '../i18n.js';
 import { supabase } from '../supabase.js';
 import { carregarTudo } from '../dados.js';
 import { validarMedicao, sugestoes, casarLaudos, ultimaReferencia, nomesDeExames } from '../cadastro-regras.js';
@@ -235,8 +236,9 @@ export async function telaCadastro(raiz) {
     box.append(el('summary', null, 'Importar resultados de uma planilha'));
     const corpo = el('div', 'campos');
     const modelo = el('a', 'btn leve', 'Baixar modelo de planilha');
-    modelo.href = `${import.meta.env.BASE_URL}modelo-exames.csv`;
-    modelo.download = 'modelo-exames.csv';
+    const arquivoModelo = idiomaAtual() === 'en' ? 'exams-template.csv' : 'modelo-exames.csv';
+    modelo.href = `${import.meta.env.BASE_URL}${arquivoModelo}`;
+    modelo.download = arquivoModelo;
     corpo.append(el('p', 'sub', 'Baixe o modelo, abra no Excel ou Google Planilhas, troque os exemplos pelos seus resultados (uma linha por valor) e salve como CSV. Depois escolha o arquivo aqui.'), modelo);
     const entrada = document.createElement('input');
     entrada.type = 'file'; entrada.accept = '.csv,text/csv';
@@ -427,7 +429,7 @@ export async function telaCadastro(raiz) {
     let editando = null;
     const f = el('form', 'campos'), erro = el('p', 'erro'), dica = el('p', 'sub'), grade = el('div', 'grade-form');
     const titulo = el('h3', null, 'Incluir valor');
-    const num = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+    const num = numCampo;
     const add = el('button', 'btn', 'Incluir valor'); add.type = 'submit';
     const cancelar = botao('Cancelar', 'btn leve', () => box.replaceWith(editorMedicoes(exame)));
     cancelar.hidden = true;

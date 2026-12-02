@@ -10,7 +10,10 @@ import { telaImpressao } from './telas/impressao.js';
 import { aplicarPreferencias, acompanharAparelho } from './tema.js';
 import { expirou } from './conta-regras.js';
 import { icone } from './icones.js';
+import { definirIdioma, idiomaSalvo, traduzirTela, IDIOMAS, idiomaAtual, salvarIdioma } from './i18n.js';
 
+definirIdioma(idiomaSalvo());
+traduzirTela();
 aplicarPreferencias();
 acompanharAparelho();
 
@@ -91,6 +94,14 @@ function telaDeFora(tela) {
   ]) { const li = el('li'); li.append(icone(ic), el('span', null, t)); lista.append(li); }
   marca.append(logo, el('p', 'frase', 'O histórico de saúde em um só lugar, pronto para mostrar a qualquer médico.'), lista);
   const main = el('main', 'lado-form');
+  // Idioma, escolhido antes de tudo (o nome dos idiomas não é traduzido).
+  const idioma = el('label', 'idioma-entrada', 'Idioma / Language');
+  const escolhaIdioma = el('select');
+  escolhaIdioma.setAttribute('data-sem-traducao', '');
+  for (const [v, nome] of IDIOMAS) { const o = el('option', null, nome); o.value = v; o.selected = v === idiomaAtual(); escolhaIdioma.append(o); }
+  escolhaIdioma.addEventListener('change', () => { salvarIdioma(escolhaIdioma.value); location.reload(); });
+  idioma.append(escolhaIdioma);
+  main.append(idioma);
   if (sessionStorage.getItem('trancouPorInatividade')) {
     sessionStorage.removeItem('trancouPorInatividade');
     main.append(el('p', 'aviso', 'O prontuário trancou sozinho depois de 90 minutos sem uso.'));

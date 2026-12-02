@@ -394,3 +394,5 @@ main.impressao { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
 .leitura-laudo { margin: 16px 0; padding: 14px 16px; border: 1px dashed var(--grid); border-radius: 12px; }
 .leitura-laudo .opcao { display: flex; gap: .6rem; align-items: center; margin: 6px 0; }
 .leitura-laudo .btn { margin-top: 8px; }
+.idioma-entrada { display: flex; gap: .6rem; align-items: center; justify-content: flex-end; font-size: .85rem; margin-bottom: 12px; }
+.idioma-entrada select { width: auto; }

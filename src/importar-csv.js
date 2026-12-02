@@ -28,12 +28,16 @@ function campos(linha, sep) {
   return saida.map((c) => c.trim());
 }
 
-function lerData(texto) {
+// Cabeçalho do modelo em inglês (mesmas colunas, na mesma ordem).
+export const CABECALHO_EN = ['date', 'exam', 'measurement', 'part', 'value', 'unit', 'ref_min', 'ref_max'];
+
+// Data do CSV -> aaaa-mm-dd. Planilha em português: dd/mm/aaaa. Em inglês: mm/dd/aaaa. aaaa-mm-dd vale nas duas.
+function lerData(texto, idioma) {
   const t = String(texto ?? '').trim();
   let a, m, d;
   let x = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (x) [, a, m, d] = x;
-  else if ((x = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) [, d, m, a] = x;
+  else if ((x = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) [, d, m, a] = idioma === 'en' ? [x[0], x[2], x[1], x[3]] : x;
   else return null;
   const dt = new Date(Date.UTC(+a, +m - 1, +d));
   if (dt.getUTCFullYear() !== +a || dt.getUTCMonth() !== +m - 1 || dt.getUTCDate() !== +d) return null;
@@ -44,7 +48,10 @@ export function lerCsv(texto) {
   const brutas = String(texto ?? '').replace(/^﻿/, '').split(/\r?\n/);
   const cab = brutas[0] ?? '';
   const sep = cab.includes(';') ? ';' : ',';
-  if (campos(cab, sep).map((c) => c.toLowerCase()).join() !== CABECALHO.join()) {
+  const cabecalho = campos(cab, sep).map((c) => c.toLowerCase()).join();
+  // O idioma da planilha (pelo cabeçalho) decide como ler números e datas, não o idioma do app.
+  const idioma = cabecalho === CABECALHO_EN.join() ? 'en' : 'pt';
+  if (cabecalho !== CABECALHO.join() && idioma !== 'en') {
     return { linhas: [], erros: [{ linha: 1, motivo: `O cabeçalho precisa ser: ${CABECALHO.join(';')}` }] };
   }
   const linhas = [], erros = [];
@@ -52,10 +59,10 @@ export function lerCsv(texto) {
     const numero = i + 2;
     if (!bruta.replace(new RegExp(`[${sep}\\s]`, 'g'), '')) return;
     const c = Object.fromEntries(CABECALHO.map((k, j) => [k, campos(bruta, sep)[j] ?? '']));
-    const data = lerData(c.data);
+    const data = lerData(c.data, idioma);
     if (!data) { erros.push({ linha: numero, motivo: 'Data inválida (use dd/mm/aaaa)' }); return; }
     if (!c.exame) { erros.push({ linha: numero, motivo: 'Informe o nome do exame' }); return; }
-    const v = validarMedicao({ nome: c.medicao, serie: c.serie, valor: c.valor, unidade: c.unidade, ref_min: c.ref_min, ref_max: c.ref_max });
+    const v = validarMedicao({ nome: c.medicao, serie: c.serie, valor: c.valor, unidade: c.unidade, ref_min: c.ref_min, ref_max: c.ref_max }, idioma);
     if (v.erro) { erros.push({ linha: numero, motivo: v.erro }); return; }
     linhas.push({ data, exame: c.exame, ...v });
   });

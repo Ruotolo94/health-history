@@ -1,3 +1,4 @@
+import { localeAtual } from './i18n.js';
 // Pequenos ajudantes de tela. Texto sempre por textContent (nunca HTML montado com dados).
 export function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -37,5 +38,5 @@ export function botao(texto, classe = 'btn', aoClicar) {
   return b;
 }
 
-export const dataBR = (iso) => (iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('pt-BR') : '');
-export const dataBRHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+export const dataBR = (iso) => (iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString(localeAtual(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+export const dataBRHora = (iso) => (iso ? new Date(iso).toLocaleString(localeAtual(), { dateStyle: 'short', timeStyle: 'short' }) : '');

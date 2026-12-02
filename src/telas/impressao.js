@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Resumo para o médico: uma página limpa, feita para imprimir ou salvar como PDF pelo próprio aparelho.
 import { supabase } from '../supabase.js';
 import { carregarTudo, montarPainel } from '../dados.js';
@@ -27,9 +28,9 @@ function secao(titulo, conteudo, vazio = 'Nenhum informado.') {
 
 const faixa = (r, casas) => {
   const f = (v) => formatar(Number(v), casas);
-  if (r.ref_min != null && r.ref_max != null) return `${f(r.ref_min)} a ${f(r.ref_max)}`;
-  if (r.ref_max != null) return `até ${f(r.ref_max)}`;
-  if (r.ref_min != null) return `a partir de ${f(r.ref_min)}`;
+  if (r.ref_min != null && r.ref_max != null) return t(`${f(r.ref_min)} a ${f(r.ref_max)}`);
+  if (r.ref_max != null) return t(`até ${f(r.ref_max)}`);
+  if (r.ref_min != null) return t(`a partir de ${f(r.ref_min)}`);
   return '—';
 };
 
@@ -49,7 +50,7 @@ export async function telaImpressao(raiz, _estado, agora = new Date()) {
   topo.append(el('h1', null, `Resumo de saúde · ${nome}`),
     el('p', 'sub', `Gerado em ${dataBR(agora.toISOString())} pelo app Health History. Dados informados pelo próprio paciente; confira os laudos originais.`));
   const dadosPac = resumoPaciente(p.paciente, agora);
-  if (dadosPac.length) topo.append(el('p', null, dadosPac.map(([k, v]) => `${k}: ${v}`).join(' · ')));
+  if (dadosPac.length) topo.append(el('p', null, dadosPac.map(([k, v]) => `${t(k)}: ${t(v)}`).join(' · ')));
   if (p.paciente?.observacao) topo.append(el('p', 'aviso', `Aviso: ${p.paciente.observacao}`));
 
   const ultimos = p.grupos.filter((g) => g.pontos.length).map((g) => {
