@@ -1,19 +1,94 @@
-import { createClient } from '@supabase/supabase-js';
+// Ponto de entrada dos dados do app. O nome do arquivo ficou do projeto original:
+// aqui não há Supabase nem servidor. Tudo fica no banco do próprio aparelho (src/banco/local.js).
+import { abrirBanco, criarCliente } from './banco/local.js';
+import { lerConfigCofre, conferirSenha, ligarSenha, trocarSenha, tirarSenha } from './banco/cofre.js';
 
-// A sessão fica só nesta aba: ao fechar o navegador, sai (bom para computador de consultório).
-export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, storage: window.sessionStorage },
-});
+let db = null;
+let cliente = null; // null enquanto trancado
+let cofreAtual = null; // guardado só na memória, para trocar ou tirar a senha sem pedir de novo
 
-export { emailDe } from './usuario.js';
+// As telas usam este objeto; ele aponta sempre para o cliente aberto no momento.
+export const supabase = {
+  from: (tabela) => exigir().from(tabela),
+  storage: { from: (balde) => exigir().storage.from(balde) },
+};
 
-// { sessao: null } para quem não entrou; senão { papel, nome, expira_em, revogado, aal, proximoAal }.
+function exigir() {
+  if (!cliente) throw new Error('O prontuário está trancado. Digite a senha.');
+  return cliente;
+}
+
+const prometer = (req) => new Promise((ok, falha) => { req.onsuccess = () => ok(req.result); req.onerror = () => falha(req.error); });
+
+export async function iniciar(nome = 'health-history') {
+  db = await abrirBanco(nome);
+  cliente = null;
+  cofreAtual = null;
+}
+
+export async function lerConfig(chave) {
+  return (await prometer(db.transaction(['config']).objectStore('config').get(chave))) ?? null;
+}
+
+export async function gravarConfig(chave, valor) {
+  const tx = db.transaction(['config'], 'readwrite');
+  tx.objectStore('config').put(valor, chave);
+  await new Promise((ok, falha) => { tx.oncomplete = ok; tx.onerror = () => falha(tx.error); });
+}
+
+export async function temSenha() {
+  return (await lerConfigCofre(db)) !== null;
+}
+
+// { novo } na primeira vez; { bloqueado } com senha e trancado; { aberto, papel } pronto para usar.
 export async function sessaoAtual() {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return { sessao: null };
-  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  const { data: acesso } = await supabase
-    .from('acessos').select('papel, nome, expira_em, revogado').eq('user_id', session.user.id).maybeSingle();
-  if (!acesso) return { sessao: null, semAcesso: true };
-  return { ...acesso, aal: nivel?.currentLevel, proximoAal: nivel?.nextLevel };
+  if (!db) await iniciar();
+  if (!(await lerConfig('iniciado'))) return { novo: true };
+  if (!cliente) {
+    if (await temSenha()) return { bloqueado: true };
+    cliente = criarCliente(db);
+  }
+  return { aberto: true, papel: 'dono' };
+}
+
+export async function comecar({ nome, senha }) {
+  cofreAtual = senha ? await ligarSenha(db, senha) : null;
+  cliente = criarCliente(db, cofreAtual);
+  if (nome) await cliente.from('paciente').upsert({ id: true, nome, atualizado_em: new Date().toISOString() });
+  await gravarConfig('iniciado', new Date().toISOString());
+  try { await navigator.storage?.persist?.(); } catch { /* o navegador pode recusar; os dados ficam assim mesmo */ }
+}
+
+export async function desbloquear(senha) {
+  const cofre = await conferirSenha(senha, await lerConfigCofre(db));
+  if (!cofre) return false;
+  cofreAtual = cofre;
+  cliente = criarCliente(db, cofre);
+  return true;
+}
+
+export function trancar() {
+  cliente = null;
+  cofreAtual = null;
+}
+
+export async function ativarSenha(senha) {
+  cofreAtual = await ligarSenha(db, senha);
+  cliente = criarCliente(db, cofreAtual);
+}
+
+export async function mudarSenha(nova) {
+  cofreAtual = await trocarSenha(db, await cofreAberto(), nova);
+  cliente = criarCliente(db, cofreAtual);
+}
+
+export async function removerSenha() {
+  await tirarSenha(db, await cofreAberto());
+  cofreAtual = null;
+  cliente = criarCliente(db);
+}
+
+async function cofreAberto() {
+  if (!cofreAtual) throw new Error('Digite a senha atual de novo para continuar.');
+  return cofreAtual;
 }

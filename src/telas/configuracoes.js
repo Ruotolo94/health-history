@@ -1,11 +1,11 @@
 // Aba Configurações.
-// Todos: aparência, ordem dos quadros e senha (vale para este navegador / esta conta).
-// Só o paciente (dono): dados do paciente, prazo padrão dos médicos, quem abriu o prontuário e cópia de segurança.
-import { supabase } from '../supabase.js';
-import { el, campo, seletor, botao, dataBR, dataBRHora } from '../ui.js';
+// Dados do paciente, cópia de segurança, senha deste aparelho e aparência.
+import { supabase, temSenha, ativarSenha, mudarSenha, removerSenha } from '../supabase.js';
+import { AVISO_SENHA } from './desbloqueio.js';
+import { el, campo, seletor, botao, dataBR } from '../ui.js';
 import { escolha, salvarEscolha } from '../tema.js';
 import { validarPaciente, TIPOS_SANGUE, ORDENS } from '../paciente-regras.js';
-import { validarNovaSenha, resumoAcessos, MINUTOS_SEM_USO } from '../conta-regras.js';
+import { validarNovaSenha, MINUTOS_SEM_USO } from '../conta-regras.js';
 import { baixarTudo, restaurar } from '../backup.js';
 import { enviarFoto, removerFoto, urlDaFoto, TIPOS_FOTO } from '../foto.js';
 import { iniciais } from '../paciente-regras.js';
@@ -90,31 +90,42 @@ function bloco(titulo, ajuda) {
   return fs;
 }
 
-function formSenha() {
-  const fs = bloco('Sua senha', `Por segurança, o site sai sozinho depois de ${MINUTOS_SEM_USO} minutos sem uso.`);
+// Senha opcional que tranca os dados neste aparelho: ligar, trocar ou tirar.
+async function blocoSenha() {
+  const fs = bloco('Senha deste aparelho', `Com senha, os dados ficam trancados (criptografados) e o prontuário tranca sozinho depois de ${MINUTOS_SEM_USO} minutos sem uso. ${AVISO_SENHA}`);
+  const tem = await temSenha();
   const f = el('form', 'campos'), msg = el('p', 'erro');
   const g = el('div', 'grade-form');
-  g.append(campo('Nova senha (mínimo 12 caracteres)', { name: 'nova', type: 'password', autocomplete: 'new-password', required: '' }),
-    campo('Repita a nova senha', { name: 'repetida', type: 'password', autocomplete: 'new-password', required: '' }));
-  const ok = el('button', 'btn', 'Trocar senha'); ok.type = 'submit';
+  g.append(campo(tem ? 'Nova senha (mínimo 12 caracteres)' : 'Senha (mínimo 12 caracteres; pode ser uma frase)', { name: 'nova', type: 'password', autocomplete: 'new-password', required: '' }),
+    campo('Repita a senha', { name: 'repetida', type: 'password', autocomplete: 'new-password', required: '' }));
+  const ok = el('button', 'btn', tem ? 'Trocar senha' : 'Proteger com senha'); ok.type = 'submit';
   f.append(g, msg, ok);
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const erro = validarNovaSenha(f.nova.value, f.repetida.value);
     msg.className = 'erro'; msg.textContent = erro ?? '';
     if (erro) return;
-    ok.disabled = true;
-    const { error } = await supabase.auth.updateUser({ password: f.nova.value });
-    ok.disabled = false;
-    if (error) { msg.textContent = /same|different/i.test(error.message) ? 'A nova senha precisa ser diferente da atual.' : 'Não foi possível trocar a senha. Entre de novo e tente outra vez.'; return; }
-    f.reset(); msg.className = 'ok'; msg.textContent = 'Senha trocada. Use a nova na próxima entrada.';
+    ok.disabled = true; msg.className = 'sub'; msg.textContent = 'Trancando os dados… não feche o app.';
+    try {
+      if (tem) await mudarSenha(f.nova.value); else await ativarSenha(f.nova.value);
+      fs.replaceWith(await blocoSenha());
+    } catch (e) { ok.disabled = false; msg.className = 'erro'; msg.textContent = e.message; }
   });
   fs.append(f);
+  if (tem) {
+    const tirar = botao('Tirar a senha', 'btn leve perigo', async () => {
+      if (!confirm('Tirar a senha? Os dados deste aparelho ficam abertos para quem usar o app.')) return;
+      tirar.disabled = true;
+      try { await removerSenha(); fs.replaceWith(await blocoSenha()); document.dispatchEvent(new CustomEvent('paciente-mudou')); }
+      catch (e) { tirar.disabled = false; msg.className = 'erro'; msg.textContent = e.message; }
+    });
+    fs.append(tirar);
+  }
   return fs;
 }
 
 function formPaciente(p) {
-  const fs = bloco('Dados do paciente', 'Aparecem no topo do resumo para os médicos. Só você pode mudar. Preencha só o que quiser mostrar.');
+  const fs = bloco('Dados do paciente', 'Aparecem no topo do resumo e no PDF para o médico. Preencha só o que quiser mostrar.');
   fs.append(blocoFoto(p));
   const f = el('form', 'campos'), msg = el('p', 'erro');
   const g = el('div', 'grade-form');
@@ -152,48 +163,6 @@ function formPaciente(p) {
   return fs;
 }
 
-function formPrazo(p) {
-  const fs = bloco('Acesso dos médicos', 'Prazo que já vem preenchido ao criar o acesso de um médico. Máximo de 2 anos (730 dias).');
-  const f = el('form', 'campos'), msg = el('p', 'erro');
-  const ok = el('button', 'btn leve', 'Salvar prazo'); ok.type = 'submit';
-  const lin = el('div', 'campo-botao');
-  lin.append(campo('Prazo padrão em dias', { name: 'dias', type: 'number', min: '1', max: '730', required: '', value: String(p?.prazo_padrao_dias ?? 30) }), ok);
-  f.append(lin, msg);
-  f.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const dias = Number(f.dias.value);
-    msg.className = 'erro';
-    if (!Number.isInteger(dias) || dias < 1 || dias > 730) { msg.textContent = 'Use um número de 1 a 730 dias'; return; }
-    const { error } = await supabase.from('paciente').upsert({ id: true, prazo_padrao_dias: dias });
-    if (error) { msg.textContent = 'Não foi possível salvar.'; return; }
-    msg.className = 'ok'; msg.textContent = `Prazo padrão: ${dias} dias.`;
-  });
-  fs.append(f);
-  return fs;
-}
-
-async function blocoQuemAbriu() {
-  const fs = bloco('Quem abriu o prontuário', 'Cada vez que alguém abre o resumo fica registrado. Últimos 500 registros.');
-  const [{ data: regs, error: e1 }, { data: acessos, error: e2 }] = await Promise.all([
-    supabase.from('registro_acesso').select('user_id, em').order('em', { ascending: false }).limit(500),
-    supabase.from('acessos').select('user_id, papel, nome'),
-  ]);
-  if (e1 || e2) { fs.append(el('p', 'erro', 'Não foi possível carregar o registro.')); return fs; }
-  const linhas = resumoAcessos(regs, acessos);
-  if (!linhas.length) { fs.append(el('p', 'sub', 'Ninguém abriu ainda.')); return fs; }
-  const r = el('div', 'rolar'), t = el('table'), th = el('thead'), hr = el('tr');
-  for (const h of ['Quem', 'Última vez', 'Vezes']) { const x = el('th', null, h); x.scope = 'col'; hr.append(x); }
-  th.append(hr);
-  const tb = el('tbody');
-  for (const l of linhas) {
-    const tr = el('tr');
-    for (const v of [l.nome, dataBRHora(l.ultima), String(l.vezes)]) tr.append(el('td', null, v));
-    tb.append(tr);
-  }
-  t.append(th, tb); r.append(t); fs.append(r);
-  return fs;
-}
-
 function blocoBackup() {
   const fs = bloco('Cópia de segurança', 'Baixe um arquivo .zip com todos os dados e laudos e guarde em lugar seguro. Para trazer tudo de volta, use "Restaurar de uma cópia".');
   const msg = el('p', 'erro');
@@ -222,25 +191,18 @@ O que está na cópia volta para o prontuário. Itens com o mesmo código são s
   return fs;
 }
 
-export async function telaConfiguracoes(raiz, estado = {}) {
+export async function telaConfiguracoes(raiz) {
   const sec = el('section', 'config');
   sec.append(el('h2', null, 'Configurações'));
-  const dono = estado.papel === 'dono';
-  let p = null;
-  // Computador: duas colunas (dados do paciente | blocos menores) e o registro de visitas embaixo, na largura toda.
+  // Computador: duas colunas (dados do paciente | senha e cópia de segurança).
   const grade = el('div', 'config-grade');
   const esq = el('div', 'config-col'), dir = el('div', 'config-col');
   const aparencia = el('div', 'opcoes-lado');
   aparencia.append(...GRUPOS.map(grupoOpcoes));
-  if (dono) {
-    const { data } = await supabase.from('paciente').select('*').maybeSingle();
-    p = data;
-    esq.append(el('h3', 'secao', 'Prontuário (só você vê esta parte)'), formPaciente(p));
-    dir.append(el('h3', 'secao', 'Médicos e cópia'), formPrazo(p), blocoBackup(), el('h3', 'secao', 'Conta'), formSenha());
-    grade.append(esq, dir);
-    sec.append(grade, el('h3', 'secao', 'Aparência (vale só neste navegador)'), aparencia, el('h3', 'secao', 'Registro'), await blocoQuemAbriu());
-  } else {
-    sec.append(el('h3', 'secao', 'Aparência (vale só neste navegador)'), aparencia, el('h3', 'secao', 'Conta'), formSenha());
-  }
+  const { data: p } = await supabase.from('paciente').select('*').maybeSingle();
+  esq.append(el('h3', 'secao', 'Paciente'), formPaciente(p));
+  dir.append(el('h3', 'secao', 'Cópia de segurança'), blocoBackup(), el('h3', 'secao', 'Proteção'), await blocoSenha());
+  grade.append(esq, dir);
+  sec.append(grade, el('h3', 'secao', 'Aparência'), aparencia);
   raiz.append(sec);
 }

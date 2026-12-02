@@ -71,7 +71,6 @@ export async function telaPainel(raiz, sessao = {}) {
     raiz.append(el('p', 'aviso', 'Não foi possível carregar o prontuário. Recarregue a página.'));
     return;
   }
-  supabase.rpc('registrar_acesso');
   raiz.textContent = '';
 
   const vazio = !p.alergias.length && !p.doencas.length && !p.remedios.length && !p.exames.length && !p.historico.length;

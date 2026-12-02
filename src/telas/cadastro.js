@@ -15,7 +15,7 @@ export async function telaCadastro(raiz) {
   const topo = el('section');
   const msgB = el('span', 'erro');
   topo.append(el('h2', null, 'Editar prontuário'),
-    el('p', 'sub', 'Só você vê esta tela. O que você salvar aqui aparece no resumo que os médicos abrem. Escolha abaixo o que quer incluir ou corrigir.'));
+    el('p', 'sub', 'O que você salvar aqui aparece no Resumo e no PDF para o médico. Escolha abaixo o que quer incluir ou corrigir.'));
   raiz.append(topo);
 
   const abas = el('nav', 'abas');

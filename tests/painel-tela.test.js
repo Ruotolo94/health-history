@@ -22,7 +22,7 @@ const DADOS = {
   historico: [],
 };
 
-vi.mock('../src/supabase.js', () => ({ supabase: { rpc: () => Promise.resolve({}) } }));
+vi.mock('../src/supabase.js', () => ({ supabase: {} }));
 vi.mock('../src/dados.js', async (orig) => ({ ...(await orig()), carregarTudo: async () => DADOS }));
 
 const { telaPainel } = await import('../src/telas/painel.js');

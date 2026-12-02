@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { montarPainel } from '../src/dados.js';
 import { validarMedicao, sugestoes, casarLaudos } from '../src/cadastro-regras.js';
-import { estadoAcesso, loginDoMedico } from '../src/acessos-regras.js';
 import { listaDoBackup, nomeDoBackup } from '../src/backup.js';
 
 // Dados fictícios.
@@ -77,13 +76,6 @@ describe('sugestoes', () => {
   });
 });
 
-describe('estadoAcesso', () => {
-  const agora = new Date('2026-12-01T12:00:00Z');
-  it('vencido', () => expect(estadoAcesso({ expira_em: '2026-11-30T12:00:00Z', revogado: false }, agora)).toBe('vencido'));
-  it('cortado', () => expect(estadoAcesso({ expira_em: '2026-12-02T12:00:00Z', revogado: true }, agora)).toBe('cortado'));
-  it('ativo', () => expect(estadoAcesso({ expira_em: '2026-12-02T12:00:00Z', revogado: false }, agora)).toBe('ativo'));
-});
-
 describe('backup', () => {
   it('lista o json e cada laudo', () => {
     expect(listaDoBackup(base())).toEqual(['dados.json', 'laudos/e1/a.pdf']);
@@ -114,24 +106,6 @@ describe('casarLaudos', () => {
   });
   it('data sem exame cadastrado fica para escolher', () => {
     expect(casarLaudos(exames, ['2019-01-01-qualquer.pdf'])[0].exame_id).toBeNull();
-  });
-});
-
-describe('loginDoMedico', () => {
-  it('aceita o e-mail do médico, em minúsculas', () => {
-    expect(loginDoMedico(' Dra.Ana@Clinica.com.br ')).toEqual({ usuario: 'dra.ana@clinica.com.br', email: 'dra.ana@clinica.com.br' });
-  });
-  it('aceita usuário curto, que vira e-mail interno', () => {
-    expect(loginDoMedico('dra.ana')).toEqual({ usuario: 'dra.ana', email: 'dra.ana@prontuario.invalid' });
-  });
-  it('usuário com espaço explica o que fazer', () => {
-    expect(loginDoMedico('Dr teste').erro).toMatch(/sem espaços/);
-  });
-  it('e-mail incompleto dá erro', () => {
-    expect(loginDoMedico('ana@clinica').erro).toMatch(/E-mail inválido/);
-  });
-  it('vazio dá erro', () => {
-    expect(loginDoMedico('').erro).toBeTruthy();
   });
 });
 

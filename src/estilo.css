@@ -369,3 +369,8 @@ section > h2{margin-top:28px}
   a{color:#000;text-decoration:none}
   @page{margin:14mm}
 }
+
+/* Atributo hidden sempre esconde, mesmo com display definido acima. */
+[hidden] { display: none !important; }
+.opcao input[type="checkbox"] { width: 1.1rem; height: 1.1rem; flex: none; }
+.campos > .opcao { display: flex; gap: .6rem; align-items: center; cursor: pointer; }

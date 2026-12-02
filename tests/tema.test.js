@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { temaEfetivo, escolha, aplicarPreferencias, salvarEscolha } from '../src/tema.js';
-import { destino } from '../src/rota.js';
 
 beforeEach(() => {
   localStorage.clear();
@@ -44,12 +43,5 @@ describe('tela celular/computador', () => {
     salvarEscolha('tela', 'celular');
     expect(document.documentElement.dataset.tela).toBe('celular');
     expect(vp()).toBe('width=device-width, initial-scale=1');
-  });
-});
-
-describe('rota de configurações', () => {
-  it('médico e dono abrem', () => {
-    expect(destino({ papel: 'medico' }, '#/configuracoes')).toBe('#/configuracoes');
-    expect(destino({ papel: 'dono', aal: 'aal2' }, '#/configuracoes')).toBe('#/configuracoes');
   });
 });
