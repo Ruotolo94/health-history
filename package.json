@@ -11,7 +11,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "privacidade": "node scripts/conferir-privacidade.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.3"
