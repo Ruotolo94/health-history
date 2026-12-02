@@ -4,7 +4,7 @@ import { validarMedicao, sugestoes, casarLaudos, ultimaReferencia, nomesDeExames
 import { abrirLaudo } from '../dados.js';
 import { baixarTudo, textoFaltando } from '../backup.js';
 import { formatar } from '../logica.js';
-import { lerCsv, planoDeImportacao, aplicarImportacao } from '../importar-csv.js';
+import { lerCsv, planoDeImportacao, aplicarImportacao, textoDoArquivo } from '../importar-csv.js';
 import { el, campo, seletor, botao, dataBR } from '../ui.js';
 
 const TIPOS_LAUDO = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -250,7 +250,7 @@ export async function telaCadastro(raiz) {
       resumo.textContent = ''; msg.textContent = ''; gravar.hidden = true; plano = null;
       const arq = entrada.files[0];
       if (!arq) return;
-      const { linhas, erros } = lerCsv(await arq.text());
+      const { linhas, erros } = lerCsv(textoDoArquivo(new Uint8Array(await arq.arrayBuffer())));
       if (erros.length) {
         msg.className = 'erro';
         msg.textContent = 'Corrija a planilha e escolha de novo. Nada foi gravado.';

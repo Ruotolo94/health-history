@@ -1,4 +1,4 @@
-data;exame;medicao;serie;valor;unidade;ref_min;ref_max
+﻿data;exame;medicao;serie;valor;unidade;ref_min;ref_max
 10/01/2024;Exame de sangue;Glicemia em jejum;;92;mg/dL;70;99
 10/01/2024;Exame de sangue;Creatinina;;0,95;mg/dL;0,70;1,30
 10/01/2024;Exame de sangue;Hemoglobina;;14,2;g/dL;13,5;17,5

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
-import { lerCsv, planoDeImportacao, aplicarImportacao, CABECALHO } from '../src/importar-csv.js';
+import { lerCsv, planoDeImportacao, aplicarImportacao, CABECALHO, textoDoArquivo } from '../src/importar-csv.js';
 import { abrirBanco, criarCliente } from '../src/banco/local.js';
 import { readFileSync } from 'node:fs';
 
@@ -41,11 +41,20 @@ describe('lerCsv', () => {
     expect(lerCsv('a;b;c\n1;2;3').erros[0]).toEqual({ linha: 1, motivo: `O cabeçalho precisa ser: ${CABECALHO.join(';')}` });
   });
 
+  it('o modelo começa com BOM, para o Excel mostrar os acentos certos', () => {
+    expect(readFileSync('public/modelo-exames.csv').subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
+  });
+
   it('o modelo que acompanha o app é lido sem erros', () => {
     const { linhas, erros } = lerCsv(readFileSync('public/modelo-exames.csv', 'utf8'));
     expect(erros).toEqual([]);
     expect(linhas.length).toBeGreaterThan(2);
   });
+});
+
+describe('textoDoArquivo', () => {
+  it('UTF-8 com acento', () => expect(textoDoArquivo(new TextEncoder().encode('Pressão'))).toBe('Pressão'));
+  it('arquivo salvo pelo Excel em Windows-1252', () => expect(textoDoArquivo(new Uint8Array([0x50, 0x72, 0x65, 0x73, 0x73, 0xe3, 0x6f]))).toBe('Pressão'));
 });
 
 describe('planoDeImportacao', () => {

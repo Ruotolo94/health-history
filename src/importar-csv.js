@@ -2,6 +2,12 @@
 // Aceita o arquivo salvo pelo Excel ou Google Planilhas: ";" ou ",", vírgula decimal e datas dd/mm/aaaa.
 import { validarMedicao } from './cadastro-regras.js';
 
+// Bytes do arquivo -> texto. O Excel em português salva CSV em Windows-1252; os outros, em UTF-8.
+export function textoDoArquivo(bytes) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { return new TextDecoder('windows-1252').decode(bytes); }
+}
+
 export const CABECALHO = ['data', 'exame', 'medicao', 'serie', 'valor', 'unidade', 'ref_min', 'ref_max'];
 
 // Divide uma linha respeitando campos entre aspas.
