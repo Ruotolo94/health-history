@@ -408,7 +408,8 @@ export async function telaCadastro(raiz) {
           box.replaceWith(editorMedicoes(exame, `${escolhidos.length} valores incluídos a partir do laudo. Eles já aparecem no gráfico do Resumo.`));
         });
         lista.append(incluir);
-      } catch {
+      } catch (e) {
+        console.error('Leitura do laudo:', e);
         ler.disabled = false; msg.className = 'erro';
         msg.textContent = 'Não consegui ler este PDF. Se for foto ou escaneado, digite os valores abaixo.';
       }

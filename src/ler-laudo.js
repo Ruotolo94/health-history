@@ -68,13 +68,17 @@ export async function linhasDoPdf(bytes) {
   const pdfjs = await import('pdfjs-dist');
   const { default: worker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
-  const doc = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise;
-  const linhas = [];
-  for (let n = 1; n <= doc.numPages; n++) {
-    const pagina = await doc.getPage(n);
-    const { items } = await pagina.getTextContent();
-    linhas.push(...juntarLinhas(items.map((it) => ({ str: it.str, x: it.transform[4], y: it.transform[5] }))));
+  const tarefa = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
+  try {
+    const doc = await tarefa.promise;
+    const linhas = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const pagina = await doc.getPage(n);
+      const { items } = await pagina.getTextContent();
+      linhas.push(...juntarLinhas(items.filter((it) => 'str' in it).map((it) => ({ str: it.str, x: it.transform[4], y: it.transform[5] }))));
+    }
+    return linhas;
+  } finally {
+    await tarefa.destroy();
   }
-  await doc.destroy();
-  return linhas;
 }
