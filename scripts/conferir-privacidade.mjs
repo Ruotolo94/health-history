@@ -33,7 +33,7 @@ function lerLista() {
   return { termos: ls.filter((l) => !l.startsWith('!')), permitidos: ls.filter((l) => l.startsWith('!')).map((l) => l.slice(1)) };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { termos, permitidos } = lerLista();
   if (!termos.length) console.log('Aviso: sem .privacidade-local.txt, só os padrões genéricos foram conferidos.');
   const arquivos = execSync('git ls-files -co --exclude-standard', { encoding: 'utf8' }).split('\n')
