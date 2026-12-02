@@ -3,6 +3,7 @@ import { carregarTudo } from '../dados.js';
 import { validarMedicao, sugestoes, casarLaudos } from '../cadastro-regras.js';
 import { baixarTudo } from '../backup.js';
 import { formatar } from '../logica.js';
+import { lerCsv, planoDeImportacao, aplicarImportacao } from '../importar-csv.js';
 import { el, campo, seletor, botao, dataBR } from '../ui.js';
 
 const TIPOS_LAUDO = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -137,7 +138,7 @@ export async function telaCadastro(raiz) {
       li.append(el('span', null, s.resumo(x)), acoes);
       lista.append(li);
     }
-    if (s.id === 'exames' && !editando) card.append(envioEmLote());
+    if (s.id === 'exames' && !editando) card.append(importacaoPlanilha(), envioEmLote());
     card.append(lista);
 
     const f = el('form', 'campos');
@@ -212,6 +213,52 @@ export async function telaCadastro(raiz) {
     return id;
   }
 
+  // Importar vários resultados de uma planilha (CSV). Mostra o resumo antes de gravar.
+  function importacaoPlanilha() {
+    const box = el('details', 'lote');
+    box.append(el('summary', null, 'Importar resultados de uma planilha'));
+    const corpo = el('div', 'campos');
+    const modelo = el('a', 'btn leve', 'Baixar modelo de planilha');
+    modelo.href = `${import.meta.env.BASE_URL}modelo-exames.csv`;
+    modelo.download = 'modelo-exames.csv';
+    corpo.append(el('p', 'sub', 'Baixe o modelo, abra no Excel ou Google Planilhas, troque os exemplos pelos seus resultados (uma linha por valor) e salve como CSV. Depois escolha o arquivo aqui.'), modelo);
+    const entrada = document.createElement('input');
+    entrada.type = 'file'; entrada.accept = '.csv,text/csv';
+    entrada.setAttribute('aria-label', 'Escolher planilha');
+    const resumo = el('div');
+    const msg = el('p', 'erro');
+    const gravar = botao('Importar', 'btn');
+    gravar.hidden = true;
+    corpo.append(entrada, resumo, msg, gravar);
+    box.append(corpo);
+    let plano = null;
+    entrada.addEventListener('change', async () => {
+      resumo.textContent = ''; msg.textContent = ''; gravar.hidden = true; plano = null;
+      const arq = entrada.files[0];
+      if (!arq) return;
+      const { linhas, erros } = lerCsv(await arq.text());
+      if (erros.length) {
+        msg.className = 'erro';
+        msg.textContent = 'Corrija a planilha e escolha de novo. Nada foi gravado.';
+        const ul = el('ul');
+        for (const e of erros.slice(0, 20)) ul.append(el('li', null, `Linha ${e.linha}: ${e.motivo}`));
+        if (erros.length > 20) ul.append(el('li', null, `… e mais ${erros.length - 20} linhas com problema.`));
+        resumo.append(ul);
+        return;
+      }
+      plano = planoDeImportacao(linhas, d);
+      resumo.append(el('p', null, `${plano.exames_novos.length} exames novos, ${plano.medicoes_novas.length} valores novos`
+        + (plano.repetidas ? `, ${plano.repetidas} valores que já estavam cadastrados (serão ignorados).` : '.')));
+      gravar.hidden = !plano.medicoes_novas.length;
+    });
+    gravar.addEventListener('click', async () => {
+      gravar.disabled = true; msg.className = 'sub'; msg.textContent = 'Gravando…';
+      try { await aplicarImportacao(supabase, plano); await recarregar(); desenhar(); }
+      catch (e) { msg.className = 'erro'; msg.textContent = e.message; gravar.disabled = false; }
+    });
+    return box;
+  }
+
   // Anexar vários laudos de uma vez: cada arquivo é ligado ao exame pela data no nome (AAAA-MM-DD).
   function envioEmLote() {
     const box = el('details', 'lote');
@@ -254,7 +301,7 @@ export async function telaCadastro(raiz) {
         l.st.textContent = 'enviando…';
         const caminho = `${id}/${l.f.name.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-80)}`;
         const up = await supabase.storage.from('laudos').upload(caminho, l.f, { upsert: true, contentType: l.f.type });
-        if (up.error) { l.st.textContent = 'não subiu'; continue; }
+        if (up.error) { l.st.textContent = up.error.message; continue; }
         const antigo = d.exames.find((e) => e.id === id)?.arquivo_path;
         const { error } = await supabase.from('exames').update({ arquivo_path: caminho }).eq('id', id);
         if (error) { l.st.textContent = 'subiu, mas não ligou ao exame'; continue; }
